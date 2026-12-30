@@ -25,8 +25,8 @@ riscv/
 ├── 项目需求/
 │   └── 需求文档.md            # 项目需求、范围、验收标准
 ├── docs/                     # 架构、寄存器、时序、测试与验收报告
-├── rtl/                      # 双 RV64 子系统、AXI4-Lite、TCM、邮箱等 RTL
-├── sim/                      # Verilator 仿真、测试平台与测试用例
+├── rtl/                      # SystemVerilog：双 RV64 子系统、AXI4-Lite、TCM、邮箱等
+├── sim/                      # SystemVerilog 测试平台、Verilator 仿真与测试用例
 ├── sw/
 │   ├── ps/                   # PS Linux 驱动、UIO 程序和测试工具
 │   └── rv64/                 # RV64 裸机/RTOS 示例程序
@@ -59,5 +59,6 @@ riscv/
 
 - 根目录 README 介绍工程与目录结构，完整需求放入 `项目需求/`。
 - RTL、仿真、PS 端软件和 RV64 软件分别放置在对应目录，避免源码与生成物混放。
+- 新增 RTL 与仿真测试平台使用 SystemVerilog（`.sv`）；RTL 只使用可综合子集。第三方 IP 可保留原语言，但新增顶层、AXI4-Lite 外设、适配层和互连封装使用 SystemVerilog。
 - Vivado/Vitis 生成的 `build/`、比特流、日志和临时文件不应提交到仓库。
 - 任何引入 MMU、cache、L3 或 NPU 的设计变更，都需要先在需求文档中更新范围并重新做资源评审。

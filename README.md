@@ -161,7 +161,7 @@ build/vivado/riscv_2cg/riscv_2cg.xsa
 - 随机压力测试：512 次写 + 512 次读，16 个地址槽全部覆盖，随机数据和字节选通、AW/W 延迟、B/R 反压、core 输入随机化；输出 `AXIL_REGS_STRESS_PASS`。
 - 协议监视器检查 BVALID/RVALID 请求前提、BRESP/RRESP、VALID 挂起期间握手信号等，无失败。
 
-共享 mailbox 的 PS 侧 4KB AXI4-Lite 窗口也已完成模块级验证：通过显式参数化例化顶层 `rv64_shared_mailbox_inst_top` 检查 `ADDR_WIDTH=12`、`MEM_WORDS=1024`；536 次写、519 次读、16 个地址槽，输出 `SHARED_MAILBOX_PASS`。直接模块独立综合推断 1 块 RAMB36E2、约 9 LUT、50 FF；例化顶层独立综合为 1 块 RAMB36E2、约 8 LUT、50 FF，100MHz setup WNS +8.895ns（仅综合阶段，hold 负值不作最终签核）。
+共享 mailbox 的 PS 侧 4KB AXI4-Lite 窗口也已完成模块级验证：通过显式参数化例化顶层 `rv64_shared_mailbox_inst_top` 检查 `ADDR_WIDTH=12`、`MEM_WORDS=1024`；538 次写、521 次读、16 个地址槽，并验证同周期同地址读写返回旧值的 READ_FIRST 行为，输出 `SHARED_MAILBOX_PASS`。直接模块独立综合推断 1 块 RAMB36E2、约 9 LUT、50 FF；例化顶层独立综合为 1 块 RAMB36E2、约 8 LUT、50 FF，100MHz setup WNS +8.895ns（仅综合阶段，hold 负值不作最终签核）。
 
 详细测试范围、复现命令和未覆盖项见 [docs/MODULE_VERIFICATION.md](docs/MODULE_VERIFICATION.md)。
 

@@ -71,6 +71,15 @@
 - 字节地址 `0x000`–`0xFFC` 对应 1024 个字。
 - 当前实现不返回总线错误；所有响应为 OKAY。
 
+**并发与特殊场景**
+
+- 模块只有一个时钟 `s_axi_aclk`，没有内部 CDC；`s_axi_aresetn` 的释放应由系统同步到该时钟域，主工程使用 `proc_sys_reset_0`。
+- AXI 读、写在同一个周期访问同一字地址时，综合后的 BRAM 写端口为 `READ_FIRST`：读响应返回写入前旧值，写提交在下一周期对新读可见。该行为已由专项仿真验证。
+- AXI 读、写是两个独立通道，协议不规定两者的相对顺序；软件队列协议仍必须避免对同一个槽位并发读写，并保持 head/tail 单写者和内存屏障。
+- A53 #0/#1 同时访问同一个 PS AXI4-Lite 窗口时，由 Linux 驱动加锁；模块只保证单个 AXI 事务序列，不提供多字原子操作。
+- 写状态机在 `aw_pending`/`w_pending` 有效时不接受新的 AW/W；读状态机在 `RVALID` 挂起时不接受新的 AR。这两种组合状态不会形成新的握手。
+- 复位清控制状态和 BVALID/RVALID，不初始化 BRAM；未完成的写在复位断言边界不保证被撤销，软件必须在复位后重新初始化队列。
+
 ## 3. 验证
 
 测试平台：[sim/tb_rv64_shared_mailbox.sv](../../sim/tb_rv64_shared_mailbox.sv)。测试平台通过 `rv64_shared_mailbox_inst_top` 显式例化被测模块。
@@ -79,7 +88,7 @@ Vivado 2020.2 xsim 结果：
 
 ```text
 INST_PARAMS ADDR_WIDTH=12 MEM_WORDS=1024
-SHARED_MAILBOX_COVERAGE writes=536 reads=519 address_slots=16
+SHARED_MAILBOX_COVERAGE writes=538 reads=521 address_slots=16
 SHARED_MAILBOX_PASS
 ```
 
@@ -88,6 +97,7 @@ SHARED_MAILBOX_PASS
 - 整字写读、字节选通写读、零选通写；
 - 地址 0x3FC/0xFFC 边界访问；
 - AW 先到、W 先到、B 读响应反压和 R 读响应反压；
+- 同周期同地址读写：读返回旧值，下一周期新读可见；
 - 512 轮随机写读，16 个地址槽覆盖；
 - AXI4-Lite 协议监视器：BVALID/RVALID 请求前提、响应恒 OKAY、反压期间握手/数据保持。
 

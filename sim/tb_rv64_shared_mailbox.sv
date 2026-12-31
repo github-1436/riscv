@@ -249,6 +249,68 @@ module tb_rv64_shared_mailbox;
         end
     endtask
 
+    // 在同一个时钟沿产生一次写提交和一次同地址 AR 读，验证 BRAM READ_FIRST 语义：
+    // 读响应应返回写入前的旧值；写提交在下一个周期对新读可见。
+    task automatic axil_collision_write_read(
+        input  logic [11:0] addr,
+        input  logic [31:0] new_data,
+        output logic [31:0] read_data
+    );
+        begin
+            bready = 1'b0;
+            rready = 1'b0;
+
+            @(negedge clk);
+            awaddr = addr;
+            wdata  = new_data;
+            wstrb  = 4'hF;
+            awvalid = 1'b1;
+            wvalid  = 1'b1;
+
+            // AW/W 先握手，下一周期进入写提交。
+            @(posedge clk);
+            if (!(awready && wready)) begin
+                $display("FAIL collision setup: AW/W not ready at %0t", $time);
+                errors = errors + 1;
+            end
+            @(negedge clk);
+            awvalid = 1'b0;
+            wvalid  = 1'b0;
+
+            // 在写提交的同一个 posedge 发出 AR，制造同地址读/写碰撞。
+            araddr  = addr;
+            arvalid = 1'b1;
+            @(posedge clk);
+            if (!arready) begin
+                $display("FAIL collision: AR not ready at %0t", $time);
+                errors = errors + 1;
+            end
+            @(negedge clk);
+            arvalid = 1'b0;
+
+            if (!(bvalid && rvalid)) begin
+                $display("FAIL collision: BVALID/RVALID missing at %0t", $time);
+                errors = errors + 1;
+            end
+            if (bresp !== 2'b00) begin
+                $display("FAIL collision BRESP: %b at %0t", bresp, $time);
+                errors = errors + 1;
+            end
+            if (rresp !== 2'b00) begin
+                $display("FAIL collision RRESP: %b at %0t", rresp, $time);
+                errors = errors + 1;
+            end
+            read_data = rdata;
+
+            bready = 1'b1;
+            rready = 1'b1;
+            @(posedge clk);
+            @(negedge clk);
+            bready = 1'b0;
+            rready = 1'b0;
+        end
+    endtask
+
     task automatic model_write(
         input logic [11:0] addr,
         input logic [31:0] data,
@@ -402,6 +464,20 @@ module tb_rv64_shared_mailbox;
         axil_read(12'h018, rd, 2);
         read_count = read_count + 1;
         expect32("W-first and B/R backpressure", rd, 32'h0506_0708);
+
+        // 特殊场景：同周期同地址读写。综合后 BRAM 写端口为 READ_FIRST，
+        // 这次读应返回旧值；随后正常读应看到新值。
+        axil_write(12'h020, 32'hAAAA_5555, 4'hF, 0, 0, 0);
+        model_write(12'h020, 32'hAAAA_5555, 4'hF);
+        write_count = write_count + 1;
+        axil_collision_write_read(12'h020, 32'h1234_5678, rd);
+        model_write(12'h020, 32'h1234_5678, 4'hF);
+        write_count = write_count + 1;
+        read_count = read_count + 1;
+        expect32("same-cycle read/write returns old data", rd, 32'hAAAA_5555);
+        axil_read(12'h020, rd, 0);
+        read_count = read_count + 1;
+        expect32("collision write visible on next read", rd, 32'h1234_5678);
 
         // 512 轮随机写读。每轮先写后读，因此读到的地址一定已经初始化。
         for (i = 0; i < 512; i = i + 1) begin

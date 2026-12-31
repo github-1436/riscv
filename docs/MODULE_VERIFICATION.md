@@ -118,7 +118,7 @@ Vivado 2020.2 xsim 实际结果：
 
 ```text
 INST_PARAMS ADDR_WIDTH=12 MEM_WORDS=1024
-SHARED_MAILBOX_COVERAGE writes=536 reads=519 address_slots=16
+SHARED_MAILBOX_COVERAGE writes=538 reads=521 address_slots=16
 SHARED_MAILBOX_PASS
 ```
 
@@ -128,6 +128,7 @@ SHARED_MAILBOX_PASS
 - 4KB 窗口整字读写、WSTRB 字节写、零选通写；
 - 0x3FC、0xFFC 等边界地址；
 - AW/W 独立延迟、B/R 反压、BRESP/RRESP 恒 OKAY；
+- 同周期同地址读写：读响应返回旧值，下一周期新读读到新值（综合后 BRAM 写端口为 READ_FIRST）；
 - 512 轮随机写读，16 个地址槽；
 - AXI4-Lite 协议监视器。
 

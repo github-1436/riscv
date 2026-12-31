@@ -148,6 +148,13 @@ core 侧信号方向（不是 AXI 主从关系）：
 - 使用 SystemVerilog 可综合子集，Vivado 2020.2 综合/仿真已验证。
 - 该模块已被封装为 `user:user:rv64_axil_regs:1.0` 自定义 IP。
 
+### 2.8 并发和时钟域注意
+
+- 模块内部只有 `s_axi_aclk` 一个时钟域，没有内部 CDC。`s_axi_aresetn` 的释放应由系统同步到该时钟域，主工程由 `proc_sys_reset_0` 完成同步释放。
+- AXI 读、写是两个独立通道。同一周期写某寄存器并读同一寄存器时，读数据锁存的是写沿之前的旧值；协议不保证两个通道的相对顺序，软件不应依赖同周期读写产生的新值。
+- `core_pc_i`、`core_status_i`、`irq_set_i` 当前按 `s_axi_aclk` 同步输入使用。当前主工程将它们接 0；接入真实 RV64 时，如果软核使用不同时钟，必须在软核封装内增加 CDC 或同步器，不能直接跨时钟连接。
+- 读、写状态机的 pending/BVALID/RVALID 组合逻辑不存在同周期同时置位和清零的路径；反压期间不会接受新的同方向请求。
+
 ## 3. `rv64_axil_pair_top`
 
 文件：[rv64_axil_pair_top.sv](rv64_axil_pair_top.sv)

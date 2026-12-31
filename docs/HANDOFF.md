@@ -22,7 +22,7 @@
 - 新增双实例例化顶层 `rtl/axil/rv64_axil_pair_top.sv`、约束 `constraints/rv64_axil_pair.xdc` 和综合脚本 `scripts/vivado/synth_axil_pair.tcl`；Vivado 2020.2 综合该顶层通过。
 - 主 PS 工程（含第三个共享 mailbox 窗口）已运行 Vivado 2020.2 综合、opt/place/route（`route_design Complete!`）；后布线时序全部满足：Setup WNS +7.061ns、Hold WHS +0.030ns、Pulse WPWS +3.500ns，0 failing endpoints，无未约束端点。实现时序脚本为 `scripts/vivado/impl_riscv_2cg.tcl`。
 - [docs/VIVADO.md](../docs/VIVADO.md) 记录工程生成指令、当前工程组成、例化综合、后布线时序结果和已知告警。
-- 共享 mailbox 的 PS 侧 RTL `rtl/memory/rv64_shared_mailbox.sv` 已实现：4KB、32-bit AXI4-Lite、1024×32 BRAM；xsim 通过（`SHARED_MAILBOX_PASS`，536 次写/519 次读，16 个地址槽）；单模块 out-of-context 综合为 1 块 RAMB36E2、约 9 LUT、50 FF。IP `user:user:rv64_shared_mailbox:1.0` 已加入工程并映射到 `0xA000_2000`。
+- 共享 mailbox 的 PS 侧 RTL `rtl/memory/rv64_shared_mailbox.sv` 已实现：4KB、32-bit AXI4-Lite、1024×32 BRAM；xsim 通过（`SHARED_MAILBOX_PASS`，538 次写/521 次读，16 个地址槽）；同周期同地址读写专项测试确认 READ_FIRST 返回旧值；单模块 out-of-context 综合为 1 块 RAMB36E2、约 9 LUT、50 FF。IP `user:user:rv64_shared_mailbox:1.0` 已加入工程并映射到 `0xA000_2000`。
 - 新增显式参数化例化顶层 `rtl/memory/rv64_shared_mailbox_inst_top.sv`、约束 `constraints/rv64_shared_mailbox.xdc` 和独立综合脚本 `scripts/vivado/synth_shared_mailbox.tcl`。行为仿真通过该例化顶层并打印 `INST_PARAMS ADDR_WIDTH=12 MEM_WORDS=1024`；独立综合为 1 块 RAMB36E2、约 8 LUT、50 FF，100MHz setup WNS +8.895ns、Pulse +4.457ns；仅综合阶段 hold WHS -0.059ns 不作最终签核。Block Design 的 IP-XCI 参数确认 `ADDR_WIDTH=12`、`MEM_WORDS=1024`、`S_AXI.FREQ_HZ=100000000`。
 - 已生成 bitstream 和 XSA：`build/vivado/riscv_2cg/riscv_2cg.runs/impl_1/system_wrapper.bit`（5,568,786 bytes）和 `build/vivado/riscv_2cg/riscv_2cg.xsa`（796,429 bytes，内含 `riscv_2cg.bit`）。二者为本机 `build/` 产物，不纳入 Git；生成脚本为 `scripts/vivado/bitstream_riscv_2cg.tcl`。
 - 需求文档已冻结四 CPU 共享 mailbox 方案：PS 侧 AXI4-Lite 4KB 窗口已实现（`0xA000_2000`），RV64 两个独立访问端口/3 个物理端口规划；1 块 BRAM36；默认 12 条有向队列、每队列深度 4、8B 消息头 + 最大 64B payload；队列由软件维护，A53 #0/A53 #1 之间默认走 Linux IPC。per-core `MAILBOX[0..3]` 目标移除，当前 RTL 仅保留为过渡实现。
@@ -110,7 +110,7 @@ PS Cortex-A53 (Linux)
 - AXI4-Lite 寄存器模块使用 Vivado 2020.2 xsim 编译、elaborate、运行自检，结果为 `AXIL_REGS_TEST_PASS`。
 - 当前测试覆盖：复位后 ID/VERSION、只读保护、CONTROL 输出、BOOT_ADDR 字节选通、4 个过渡性 per-core 邮箱寄存器、AW 先到/W 先到、IRQ 置位/W1C/屏蔽、未映射地址；共享 mailbox 接入后需迁移这些邮箱测试。
 - 随机压力测试覆盖：512 次写 + 512 次读、16 个地址槽、0~15 的随机 WSTRB、AW/W 0..3 周期延迟、B/R 0..2 周期反压、随机 core 状态/PC；与独立参考模型比较，协议监视器无失败。
-- 共享 mailbox PS 侧测试 `sim/tb_rv64_shared_mailbox.sv` 通过：536 次写、519 次读、16 个地址槽，`SHARED_MAILBOX_PASS`；单模块 out-of-context 综合为 1 块 RAMB36E2、约 9 LUT、50 FF。
+- 共享 mailbox PS 侧测试 `sim/tb_rv64_shared_mailbox.sv` 通过：538 次写、521 次读、16 个地址槽，`SHARED_MAILBOX_PASS`；同周期同地址读写测试确认读回旧值、下一周期新读可见；单模块 out-of-context 综合为 1 块 RAMB36E2、约 9 LUT、50 FF。
 - Vivado 2020.2 已成功重新生成 PS Block Design（Milianke 2021.1 生成脚本去除版本检查后，使用 2020.2 内置的 `zynq_ultra_ps_e:3.3`）。
 - Block Design 校验和目标生成成功；已知告警包括 AWUSER/ARUSER 宽度提示和自定义 IP 封装时“SystemVerilog top 未完全支持”的提示，均未阻塞生成。
 - 双实例例化顶层 `rv64_axil_pair_top` 使用 Vivado 2020.2 在 `xczu2cg-sfvc784-1-e` 上综合通过：0 errors/0 warnings；438 LUT、622 FF、0 BRAM、0 DSP；100MHz setup WNS +8.570ns；synthesis 阶段 hold WHS -0.057ns（这是仅综合、未布局布线的估算值，不作为最终时序签核；主工程后布线时序另见下条）。

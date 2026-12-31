@@ -13,7 +13,8 @@ rtl/
 │   └── rv64_axil_pair_top.sv         # 双实例例化/综合检查顶层
 ├── memory/                           # 共享 mailbox / memory 域
 │   ├── README.md                     # 共享 mailbox PS 侧模块、时序和限制
-│   └── rv64_shared_mailbox.sv        # PS 侧 4KB AXI4-Lite 共享 mailbox 内存窗口
+│   ├── rv64_shared_mailbox.sv        # PS 侧 4KB AXI4-Lite 共享 mailbox 内存窗口
+│   └── rv64_shared_mailbox_inst_top.sv # 显式参数化例化/综合检查顶层
 └── riscv/                            # RISC-V 域（当前只有结构占位 README）
     ├── README.md
     ├── rv32/                         # RV32 指令集相关模块（占位）

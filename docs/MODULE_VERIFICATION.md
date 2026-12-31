@@ -103,7 +103,7 @@ Set-Location $d
 $d = 'C:\Users\lenovo\Documents\riscv\build\xsim\shared_mailbox'
 New-Item -ItemType Directory -Force $d | Out-Null
 Set-Location $d
-& "$vivadoBin\xvlog.bat" --sv ..\..\..\rtl\memory\rv64_shared_mailbox.sv ..\..\..\sim\tb_rv64_shared_mailbox.sv
+& "$vivadoBin\xvlog.bat" --sv ..\..\..\rtl\memory\rv64_shared_mailbox.sv ..\..\..\rtl\memory\rv64_shared_mailbox_inst_top.sv ..\..\..\sim\tb_rv64_shared_mailbox.sv
 & "$vivadoBin\xelab.bat" tb_rv64_shared_mailbox -s tb_shared_mailbox_sim
 & "$vivadoBin\xsim.bat" tb_shared_mailbox_sim -R
 ```
@@ -117,12 +117,14 @@ Set-Location $d
 Vivado 2020.2 xsim 实际结果：
 
 ```text
+INST_PARAMS ADDR_WIDTH=12 MEM_WORDS=1024
 SHARED_MAILBOX_COVERAGE writes=536 reads=519 address_slots=16
 SHARED_MAILBOX_PASS
 ```
 
 覆盖内容：
 
+- 通过 `rv64_shared_mailbox_inst_top` 显式例化并检查 `ADDR_WIDTH=12`、`MEM_WORDS=1024`；
 - 4KB 窗口整字读写、WSTRB 字节写、零选通写；
 - 0x3FC、0xFFC 等边界地址；
 - AW/W 独立延迟、B/R 反压、BRESP/RRESP 恒 OKAY；
@@ -135,6 +137,18 @@ SHARED_MAILBOX_PASS
 1 × RAMB36E2 (1024 × 32 bit)
 约 9 LUT、50 FF
 ```
+
+显式例化顶层的独立综合（脚本 `scripts/vivado/synth_shared_mailbox.tcl`、约束 `constraints/rv64_shared_mailbox.xdc`、100MHz）：
+
+```text
+1 × RAMB36E2
+约 8 LUT、50 FF
+Setup WNS = +8.895 ns
+Pulse width WPWS = +4.457 ns
+Hold WHS = -0.059 ns（仅综合阶段估算；未布局布线，不作为最终签核）
+```
+
+例化顶层的 IP-XCI 参数与 RTL 一致：`ADDR_WIDTH=12`、`MEM_WORDS=1024`、`S_AXI.FREQ_HZ=100000000`。主工程后布线时序为 Setup WNS +7.061ns、Hold WHS +0.030ns、Pulse WPWS +3.500ns，全部满足。
 
 当前边界：只实现 PS 侧 AXI4-Lite 窗口；RV64 访问端口、端口仲裁、doorbell/IRQ 和队列调度尚未实现。队列 head/tail、8B 消息头、深度 4 和最大 64B payload 由软件协议维护，本测试只验证底层内存窗口。
 

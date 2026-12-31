@@ -7,6 +7,7 @@
 | 文件 | 模块 | 作用 | 当前状态 |
 |---|---|---|---|
 | `rv64_shared_mailbox.sv` | `rv64_shared_mailbox` | 4 个逻辑 CPU 共享 mailbox 的 PS 侧 AXI4-Lite 内存窗口 | 已实现并验证 PS 侧 AXI4-Lite |
+| `rv64_shared_mailbox_inst_top.sv` | `rv64_shared_mailbox_inst_top` | 显式参数化文本例化顶层，用于独立综合和行为级仿真 | 已实现；不是主工程顶层 |
 
 > 当前模块**不包含** RV64 #0/RV64 #1 访问端口、PS 与 RV64 #0 的 BRAM 端口仲裁、硬件队列调度、doorbell 或中断。这些功能在软核选型/接入时再加入。
 
@@ -14,7 +15,7 @@
 
 文件：[rv64_shared_mailbox.sv](rv64_shared_mailbox.sv)
 
-> 目标 IP：`user:user:rv64_shared_mailbox:1.0`。PS 侧规划地址为 `0xA000_2000`，窗口大小 4KB。
+> 目标 IP：`user:user:rv64_shared_mailbox:1.0`。PS 侧已实现地址为 `0xA000_2000`，窗口大小 4KB。
 
 ### 2.1 功能
 
@@ -72,11 +73,12 @@
 
 ## 3. 验证
 
-测试平台：[sim/tb_rv64_shared_mailbox.sv](../../sim/tb_rv64_shared_mailbox.sv)
+测试平台：[sim/tb_rv64_shared_mailbox.sv](../../sim/tb_rv64_shared_mailbox.sv)。测试平台通过 `rv64_shared_mailbox_inst_top` 显式例化被测模块。
 
 Vivado 2020.2 xsim 结果：
 
 ```text
+INST_PARAMS ADDR_WIDTH=12 MEM_WORDS=1024
 SHARED_MAILBOX_COVERAGE writes=536 reads=519 address_slots=16
 SHARED_MAILBOX_PASS
 ```
@@ -89,7 +91,37 @@ SHARED_MAILBOX_PASS
 - 512 轮随机写读，16 个地址槽覆盖；
 - AXI4-Lite 协议监视器：BVALID/RVALID 请求前提、响应恒 OKAY、反压期间握手/数据保持。
 
-单模块独立综合（Vivado 2020.2，`xczu2cg-sfvc784-1-e`，out-of-context）：
+### 3.1 显式例化的参数与时序对比
+
+例化顶层固定参数：
+
+```text
+ADDR_WIDTH = 12
+MEM_WORDS  = 1024
+```
+
+与 Block Design 中 `shared_mailbox_0` 的 IP-XCI 参数一致：
+
+```text
+PARAM_VALUE.ADDR_WIDTH      = 12
+PARAM_VALUE.MEM_WORDS       = 1024
+BUSIFPARAM_VALUE.S_AXI.FREQ_HZ = 100000000
+```
+
+`scripts/vivado/synth_shared_mailbox.tcl` 使用 `constraints/rv64_shared_mailbox.xdc`（10 ns = 100MHz）对例化顶层做独立综合。结果：
+
+```text
+1 × RAMB36E2
+8 LUT
+50 FF
+Setup WNS = +8.895 ns
+Pulse width WPWS = +4.457 ns
+Hold WHS = -0.059 ns（仅综合阶段估算，50 failing endpoints）
+```
+
+该例化顶层只做端口透传，综合阶段的 hold 负值与其他未布局布线示例顶层一样，不作为最终签核。主工程完成 implementation/布线后的结果为 Setup WNS +7.061ns、Hold WHS +0.030ns、Pulse WPWS +3.500ns，全部约束满足；因此 100MHz 例化时序参数正确。直接模块综合结果为 9 LUT、50 FF、1 BRAM36，与例化顶层的结果基本一致。
+
+直接模块独立综合（Vivado 2020.2，`xczu2cg-sfvc784-1-e`）：
 
 ```text
 1 × RAMB36E2 (1024 × 32 bit)

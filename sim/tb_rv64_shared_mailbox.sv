@@ -1,6 +1,8 @@
 `timescale 1ns/1ps
 
 // RV64 shared mailbox 的 PS 侧 AXI4-Lite 4KB 内存窗口测试平台。
+// 本平台实例化 rv64_shared_mailbox_inst_top，先检查 ADDR_WIDTH/MEM_WORDS
+// 显式参数，再验证 AXI4-Lite 行为。
 // 覆盖：
 //   - 整字和 WSTRB 字节写、末尾地址、读回一致性；
 //   - AW/W 独立到达、B/R 反压、BRESP/RRESP 恒 OKAY；
@@ -42,7 +44,7 @@ module tb_rv64_shared_mailbox;
     integer      cov [0:15];
     integer      i;
 
-    rv64_shared_mailbox dut (
+    rv64_shared_mailbox_inst_top dut (
         .s_axi_aclk    (clk),
         .s_axi_aresetn (resetn),
         .s_axi_awaddr  (awaddr),
@@ -326,6 +328,14 @@ module tb_rv64_shared_mailbox;
         read_count = 0;
         for (i = 0; i < 1024; i = i + 1) model[i] = 32'h0000_0000;
         for (i = 0; i < 16; i = i + 1) cov[i] = 0;
+
+        $display("INST_PARAMS ADDR_WIDTH=%0d MEM_WORDS=%0d",
+                 dut.u_mailbox.ADDR_WIDTH, dut.u_mailbox.MEM_WORDS);
+        if ((dut.u_mailbox.ADDR_WIDTH != 12) || (dut.u_mailbox.MEM_WORDS != 1024)) begin
+            $display("FAIL instantiation parameters: ADDR_WIDTH=%0d MEM_WORDS=%0d",
+                     dut.u_mailbox.ADDR_WIDTH, dut.u_mailbox.MEM_WORDS);
+            errors = errors + 1;
+        end
 
         repeat (5) @(posedge clk);
         @(negedge clk);

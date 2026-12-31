@@ -30,7 +30,8 @@ riscv/
 │   │   └── rv64_axil_pair_top.sv  # 双实例例化/综合用顶层
 │   ├── memory/                    # 共享 mailbox / memory 域
 │   │   ├── README.md              # PS 侧共享 mailbox 模块说明
-│   │   └── rv64_shared_mailbox.sv # PS 侧 4KB AXI4-Lite 共享 mailbox
+│   │   ├── rv64_shared_mailbox.sv # PS 侧 4KB AXI4-Lite 共享 mailbox
+│   │   └── rv64_shared_mailbox_inst_top.sv  # 显式参数化例化/综合检查顶层
 │   └── riscv/                     # RISC-V 域（目前只有分层 README 占位）
 │       ├── README.md
 │       ├── rv32/
@@ -44,11 +45,13 @@ riscv/
 │   ├── tb_rv64_axil_regs_stress.sv  # 随机压力测试 + AXI4-Lite 协议监视器
 │   └── tb_rv64_shared_mailbox.sv  # 共享 mailbox PS 侧 AXI4-Lite 测试平台
 ├── constraints/
-│   └── rv64_axil_pair.xdc         # 双实例综合用 100MHz 时钟约束
+│   ├── rv64_axil_pair.xdc         # 双实例综合用 100MHz 时钟约束
+│   └── rv64_shared_mailbox.xdc    # 共享 mailbox 例化综合用 100MHz 时钟约束
 └── scripts/
     └── vivado/
         ├── create_project.tcl     # Vivado 2020.2 PS+AXI 工程生成脚本
         ├── synth_axil_pair.tcl    # 双实例例化综合脚本
+        ├── synth_shared_mailbox.tcl # 共享 mailbox 例化综合脚本
         ├── impl_riscv_2cg.tcl     # 主工程实现/布线/时序验证脚本
         ├── bitstream_riscv_2cg.tcl # 主工程 bitstream/XSA 导出脚本
         └── milianke8x2cg_zynq_cfg.tcl  # 米联客 8X-2CG PS 预设
@@ -158,7 +161,7 @@ build/vivado/riscv_2cg/riscv_2cg.xsa
 - 随机压力测试：512 次写 + 512 次读，16 个地址槽全部覆盖，随机数据和字节选通、AW/W 延迟、B/R 反压、core 输入随机化；输出 `AXIL_REGS_STRESS_PASS`。
 - 协议监视器检查 BVALID/RVALID 请求前提、BRESP/RRESP、VALID 挂起期间握手信号等，无失败。
 
-共享 mailbox 的 PS 侧 4KB AXI4-Lite 窗口也已完成模块级验证：536 次写、519 次读、16 个地址槽，输出 `SHARED_MAILBOX_PASS`；单模块独立综合推断 1 块 RAMB36E2，约 9 LUT、50 FF。
+共享 mailbox 的 PS 侧 4KB AXI4-Lite 窗口也已完成模块级验证：通过显式参数化例化顶层 `rv64_shared_mailbox_inst_top` 检查 `ADDR_WIDTH=12`、`MEM_WORDS=1024`；536 次写、519 次读、16 个地址槽，输出 `SHARED_MAILBOX_PASS`。直接模块独立综合推断 1 块 RAMB36E2、约 9 LUT、50 FF；例化顶层独立综合为 1 块 RAMB36E2、约 8 LUT、50 FF，100MHz setup WNS +8.895ns（仅综合阶段，hold 负值不作最终签核）。
 
 详细测试范围、复现命令和未覆盖项见 [docs/MODULE_VERIFICATION.md](docs/MODULE_VERIFICATION.md)。
 

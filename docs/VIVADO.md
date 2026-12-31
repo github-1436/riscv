@@ -67,6 +67,8 @@ RV64 软核尚未接入；两个寄存器 IP 的 `core_pc_i`、`core_status_i`�
 
 共享 mailbox 的模块说明见 [rtl/memory/README.md](../rtl/memory/README.md)，PS 侧验证结果见 [docs/MODULE_VERIFICATION.md](MODULE_VERIFICATION.md)。
 
+共享 mailbox 还提供了显式参数化文本例化顶层 `rtl/memory/rv64_shared_mailbox_inst_top.sv`（`ADDR_WIDTH=12`、`MEM_WORDS=1024`），可用 `scripts/vivado/synth_shared_mailbox.tcl` 独立综合；其 100MHz 约束位于 `constraints/rv64_shared_mailbox.xdc`。行为级仿真通过该例化顶层检查参数并输出 `SHARED_MAILBOX_PASS`。
+
 ## 双实例例化与综合
 
 例化代码：[rtl/axil/rv64_axil_pair_top.sv](../rtl/axil/rv64_axil_pair_top.sv)

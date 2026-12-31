@@ -52,6 +52,7 @@
 ## 当前共享 mailbox
 
 - RTL：`rtl/memory/rv64_shared_mailbox.sv`；模块文档：`rtl/memory/README.md`；IP：`user:user:rv64_shared_mailbox:1.0`。
+- 显式参数化例化顶层：`rtl/memory/rv64_shared_mailbox_inst_top.sv`；独立综合脚本：`scripts/vivado/synth_shared_mailbox.tcl`；约束：`constraints/rv64_shared_mailbox.xdc`。行为仿真已通过该例化顶层检查 `ADDR_WIDTH=12`、`MEM_WORDS=1024`；独立综合为 1 块 RAMB36E2、约 8 LUT、50 FF，100MHz setup WNS +8.895ns（仅综合阶段 hold -0.059ns，不作最终签核）。
 - PS 侧窗口：`0xA000_2000`，4KB、32-bit AXI4-Lite；底层为 1024×32 BRAM，独立综合推断 1 块 RAMB36E2。
 - 当前只实现 PS 侧 AXI4-Lite 访问；RV64 #0/#1 访问端口、PS/RV64#0 端口仲裁、doorbell/IRQ 尚未实现，必须在接入 RV64 前补上。
 - 测试平台：`sim/tb_rv64_shared_mailbox.sv`；xsim 输出 `SHARED_MAILBOX_PASS`，覆盖 536 次写/519 次读、16 个地址槽、字节选通和 B/R 反压。

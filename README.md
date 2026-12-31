@@ -49,7 +49,7 @@ riscv/
         └── milianke8x2cg_zynq_cfg.tcl  # 米联客 8X-2CG PS 预设
 ```
 
-当前进度：PS + AXI4-Lite 基础 Vivado 工程已生成；AXI4-Lite 寄存器模块已通过 xsim 定向测试和随机压力测试；双实例例化顶层已在 Vivado 2020.2 综合通过；PS 主工程已完成实现/布线，后布线时序全部满足，但尚未生成 bitstream/XSA。RV64 软核、PS Linux/UIO 驱动和双核通信尚未实现。
+当前进度：PS + AXI4-Lite 基础 Vivado 工程已生成；AXI4-Lite 寄存器模块已通过 xsim 定向测试和随机压力测试；双实例例化顶层已在 Vivado 2020.2 综合通过；PS 主工程已完成实现/布线，后布线时序全部满足，但尚未生成 bitstream/XSA。RV64 软核、PS Linux/UIO 驱动和四 CPU 共享通信尚未实现。
 
 ## 已生成的工程
 

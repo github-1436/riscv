@@ -6,6 +6,17 @@
 
 PS 的 M_AXI_GP0（IP 中为 `M_AXI_HPM0_FPD` 地址空间）、PL0 时钟和复位，需要由与 XSA 匹配的 FSBL/psu_init 配置。不要假设只在原来的米联客 Linux 中加载一个 PL bitstream 就能直接使用本工程的 0xA0000000 地址窗口；建议用新 XSA 重新生成 FSBL/BOOT.BIN（或按米联客流程重建 PetaLinux）后再测。
 
+### 1.1 PS 与 PL 端序约定
+
+- PS 的两个 A53 核运行同一个 Linux 实例，端序由整个 Linux 镜像/用户态 ABI 决定，可配置为小端或大端。
+- PL 的两颗 RV64 固定小端；V1 不实现 RISC-V MBE/SBE/UBE 运行时切换，也不在 PL 数据通路增加双端序桥。
+- AXI4-Lite 寄存器固定按小端布局。PS 运行大端 Linux 时，由 Linux 软件使用 `readl()/writel()`、`ioread32()/iowrite32()` 或显式 `le32toh()/htole32()` 转换；不要反转 RTL 的 `WSTRB`、地址或寄存器位序。
+- 共享 mailbox/共享 BRAM 的数值字统一小端。A53 #0 和 A53 #1 是两个逻辑参与者，通过 Linux per-CPU 逻辑通道共用 PS AXI 端口；RV64 #0/RV64 #1 各用独立端口。
+- RV64 的启动镜像和程序数据始终按 RISC-V 小端生成。PS 即使运行大端 Linux，写原始镜像时也应使用字节复制（如 `memcpy_toio()`），不能按大端整字重新排列整个镜像。
+- 可选按标准 `Zbb rev8` 扩展实现寄存器内字节交换；不增加自定义指令、不修改 GCC，且它不是端序支持的必要条件。
+
+完整约定见 [项目需求/需求文档.md](../项目需求/需求文档.md) 4.3 节。
+
 ## 2. 生成 bitstream/XSA
 
 1. 用 Vivado 2020.2 打开 `build/vivado/riscv_2cg/riscv_2cg.xpr`。
@@ -54,6 +65,7 @@ busybox devmem 0xA0001020 32     # 期望 0xCAFEBABE
 - 只读寄存器（ID、VERSION、STATUS、PC）写入会被忽略；未映射地址读为 0、写被忽略，不会产生总线错误。
 - 当前 RV64 软核尚未接入，STATUS/PC 输入和 IRQ 事件输入都接 0，CONTROL/MAILBOX 写入只做寄存器回读，不会控制真实软核。
 - `/dev/mem` 需要内核启用 `CONFIG_DEVMEM`，并可能受 `CONFIG_STRICT_DEVMEM` 或 `iomem=relaxed` 等启动参数限制。如果 `/dev/mem` 无法映射，改用 UIO。
+- 上述 `devmem` 命令默认按小端用户态访问。若 PS 运行大端 Linux，裸 32 位访问会看到字节反转的数值（例如 ID `0x52563634` 会读成 `0x34365652`）；应改用内核驱动中的 `readl()/writel()`，或在用户态显式使用 `le32toh()/htole32()`。RV64 启动镜像仍按 RISC-V 小端字节流写入。
 
 ## 4. 正式方式：设备树 + UIO
 
@@ -108,6 +120,8 @@ uint32_t boot = regs[0x014 / 4];     /* 读回应为 0x12345678 */
 ```
 
 UIO 节点顺序由设备树枚举结果决定；实际操作前用 `/sys/class/uio/uioX/maps/map0/addr` 确认 `0xA0000000` 对应哪个 `uioX`，不要只凭 `/dev/uio0` 的编号判断。
+
+上述 UIO 示例直接解引用 `volatile uint32_t *`，属于裸访问。PS 运行大端 Linux 时不能直接套用：读回值需要 `le32toh()`，写入值需要先 `htole32()`；更稳妥的是改为内核驱动，通过 `readl()/writel()` 访问。`ID=0x52563634` 的验收值不变，但大端裸读会看到 `0x34365652`。
 
 ## 5. 验收检查
 

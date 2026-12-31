@@ -32,7 +32,7 @@ rtl/
 | `rtl/riscv/rv32/` | RV32 指令集相关的软核封装/模块 | 结构占位，无 RTL |
 | `rtl/riscv/rv64/` | RV64 指令集相关的软核封装/模块（V1 第一目标） | 结构占位，无 RTL |
 | `rtl/riscv/irq/` | RISC-V 中断控制器/中断汇聚；硬中断和系统级软中断 | 结构占位，无 RTL |
-| `rtl/memory/` | 共享 BRAM/mailbox、数据缓冲（后续建立） | 规划，尚未创建 |
+| `rtl/memory/` | 四 CPU 共享 mailbox/BRAM（4 个逻辑参与者、3 个物理访问端口规划）、数据缓冲（后续建立） | 规划，尚未创建 |
 | `rtl/system/` | 双核/PS 系统顶层、时钟复位、模块互连（后续建立） | 规划，尚未创建 |
 
 分层规则：
@@ -71,6 +71,10 @@ rtl/riscv/rv64/ RV64 #0 ── 中断 ──  rtl/riscv/irq/  ── 中断 ─�
 - `rtl/riscv/irq/`：RISC-V 硬中断和系统级软中断的汇聚、屏蔽、优先级及应答逻辑。
 - `rtl/memory/`：共享 mailbox/BRAM 和必要的存储封装（后续）。
 - `rtl/system/`：将上述模块与 PS 接口、时钟和复位集成为系统顶层（后续）。
+
+共享 mailbox 的逻辑参与者为 A53 #0、A53 #1、RV64 #0、RV64 #1；A53 双核经同一个 PS AXI 端口并用 Linux 逻辑通道区分，RV64 双核各用独立端口。物理访问端口按 3 个规划，具体仲裁与桥接在实现时冻结，详见 [项目需求/需求文档.md](../项目需求/需求文档.md)。
+
+端序方面，两颗 RV64 固定小端，共享 mailbox 和共享数值数据统一小端；PS 若运行大端 Linux，由 PS 软件访问器转换，PL 不增加双端序桥。详见需求文档 4.3 节和 [rv64 README](riscv/rv64/README.md)。
 
 ## 4. 文档约定
 

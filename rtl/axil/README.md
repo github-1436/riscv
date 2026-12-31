@@ -11,6 +11,8 @@
 
 > 当前 `rtl/` 下**没有 RV64 软核本体、TCM、共享 BRAM/mailbox 实体、中断控制器或 cache/MMU 逻辑**。这些模块在软核选型和后续集成阶段再加入。
 
+> `rv64_axil_regs` 的 `MAILBOX[0..3]` 是 PS 与**单个 RV64** 之间的 AXI4-Lite 控制消息寄存器，不是四个 CPU 共享 mailbox。四 CPU 共享 mailbox 计划放在 `rtl/memory/`，当前尚未实现。
+
 ## 2. `rv64_axil_regs`
 
 文件：[rv64_axil_regs.sv](rv64_axil_regs.sv)

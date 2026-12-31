@@ -29,7 +29,7 @@
 - RV64 核选型与单核综合。
 - 两个 RV64 实际 RTL 接入、启动和复位链路。
 - PS Linux/UIO 驱动和 AXI4-Lite 访问程序。
-- 共享 BRAM/mailbox 和双核通信。
+- 四 CPU 共享 mailbox/BRAM、PS 侧 Linux 逻辑通道和四 CPU 通信。
 - RV64 裸机/RTOS 示例程序。
 - PS Linux 启动与板级验证。
 
@@ -50,6 +50,11 @@
 | 控制窗口地址 | RV64 #0：`0xA000_0000`；RV64 #1：`0xA000_1000`；每个 4KB |
 | 复位 | PS `pl_resetn0` 经 `proc_sys_reset_0` 同步到 100 MHz PL 时钟域 |
 | 数据/邮箱 | 共享 BRAM/mailbox；PS 使用非缓存映射 |
+| 共享 mailbox 参与者 | 4 个逻辑 CPU：A53 #0、A53 #1、RV64 #0、RV64 #1 |
+| 共享 mailbox 访问端口 | 物理端口规划 3 个：PS AXI（A53 双核共用）+ RV64 #0/RV64 #1 各自独立端口；A53 双核由 Linux per-CPU 逻辑通道区分 |
+| RV64 端序 | 两颗 RV64 固定小端；AXI4-Lite、共享 mailbox 和共享数值数据统一小端；PS 若运行大端 Linux，由其软件访问器转换；PL 不增加双端序桥 |
+| PS 端序 | A53 双核运行同一个 Linux，可小端或大端；A53 #0/#1 由 Linux 逻辑通道区分；PS 大端时由其软件转换 AXI4-Lite、共享 mailbox 和数值结果 |
+| 字节交换扩展 | 可选按标准 `Zbb rev8` 实现；不增加自定义指令、不修改 GCC，不作为端序支持的必要条件 |
 | AXI4-Lite 用途 | 只做控制/状态/邮箱/中断，不做取指和数据搬运 |
 | 中断 | 先轮询 STATUS，基础通路稳定后再加入 |
 | NPU/OpenNPU | V1 不集成；完整 OpenNPU 放不下本板 |

@@ -96,6 +96,6 @@ Set-Location $d
 ## 5. 后续验证项
 
 1. RV64 软核接入后，把 core 侧状态/PC/中断行为加入模块/子系统验证。
-2. 为双核共享 mailbox 建立独立测试平台并进行随机压力测试。
+2. 为四 CPU 共享 mailbox（4 个逻辑参与者）建立独立测试平台，覆盖 PS 逻辑通道和两个 RV64 端口，并进行随机压力测试。
 3. 生成 bitstream/XSA 后按 [LINUX_PL_TEST.md](LINUX_PL_TEST.md) 做 PS Linux 访问验证。
 4. 在需要时增加门级仿真、完整覆盖率和形式验证。

@@ -10,7 +10,7 @@
 - 已生成 PS + AXI Interconnect + 两个 AXI4-Lite 控制窗口的 Vivado 工程：`build/vivado/riscv_2cg/riscv_2cg.xpr`（生成物，不提交）。
 - 已生成双实例例化顶层 `rtl/axil/rv64_axil_pair_top.sv` 和综合脚本；Vivado 2020.2 综合通过（0 errors、0 warnings；438 LUT、622 FF、0 BRAM、0 DSP；100MHz setup WNS +8.570ns；synthesis 阶段 hold -0.057ns 待实现阶段收敛）。
 - 主 PS 工程已完成综合、opt/place/route；后布线时序全部满足（Setup WNS +6.829ns、Hold WHS +0.005ns、Pulse WPWS +3.500ns，0 failing endpoints，无未约束端点）；尚未生成 bitstream/XSA。
-- RV64 软核尚未选型/接入；PS Linux/UIO 驱动、共享 BRAM、双核通信和 RV64 固件尚未实现。
+- RV64 软核尚未选型/接入；PS Linux/UIO 驱动、四 CPU 共享 mailbox/BRAM 和 RV64 固件尚未实现。
 - V1 不集成 NPU，也不集成 OpenNPU 完整 IP。
 
 ## 已确定的硬件与范围
@@ -26,7 +26,8 @@
 - 每个 RV64 提供一个 32-bit AXI4-Lite Slave 控制窗口；PS 的 `M_AXI_GP0`（IP 中映射为 `M_AXI_HPM0_FPD`）经 AXI Interconnect 访问两个控制窗口。
 - 已分配控制窗口：RV64 #0 在 `0xA000_0000`，RV64 #1 在 `0xA000_1000`，每个 4KB。
 - AXI4-Lite 只用于控制、状态、邮箱和中断寄存器，不作为取指、数据主存或大块数据搬运通道。
-- 共享 BRAM/mailbox 由 PS 和两个 RV64 交换消息；PS 侧必须使用非缓存映射，V1 不依赖硬件缓存一致性。
+- 共享 mailbox 包含 4 个逻辑 CPU 参与者：A53 #0、A53 #1、RV64 #0、RV64 #1。A53 双核属于同一个 Linux SMP 实例，经同一个 PS AXI 端口访问，由 Linux 软件 per-CPU 逻辑通道区分；RV64 #0/#1 各用独立端口。物理访问端口规划为 3 个，共享邮箱优先使用共享 BRAM。PS 侧必须使用非缓存映射，V1 不依赖硬件缓存一致性。
+- V1 两颗 RV64 固定小端；AXI4-Lite 控制寄存器、共享 mailbox 和共享数值数据统一采用小端 32 位字布局。PS 若运行大端 Linux，由 PS 软件转换；PL 不增加双端序桥。寄存器级字节交换可按标准 `Zbb rev8` 扩展实现（不改 GCC），但不作为端序支持的必要条件，也不增加自定义端序指令。
 - 两个软核先实现为独立核心；先采用轮询状态方式验证通信，中断在基础通路稳定后加入。
 - PS 需要能够独立复位、启动、暂停和查询每个 RV64，并通过共享区完成程序加载或启动。
 
@@ -73,12 +74,12 @@
 2. 只综合一个 RV64 核，记录 LUT、FF、BRAM、DSP 和 100 MHz 时序结果。
 3. 将第一个软核接入 `rv64_axil_0` 的 `core_pc_i/core_status_i/irq_set_i` 和对应控制输出，并在 PL 本地 BRAM 中完成裸机启动。
 4. 生成 bitstream/XSA 并启动 PS Linux；通过 UIO 或 `/dev/mem` 验证 ID/VERSION/邮箱和 IRQ。
-5. 再接入第二个软核，完成双核 ping-pong；之后才评估共享 BRAM、缓存/NPU 等扩展。
+5. 再接入第二个软核，完成四 CPU 逻辑参与者共享 mailbox 的双核 ping-pong 和 PS 访问验证；之后才评估 cache/NPU 等扩展。
 
 ## 待确认项
 
 - RV64 处理器核的具体选型和配置；是否启用 RV64M、是否使用软浮点。
 - 每核 ITCM/DTCM 容量，初始建议每核 32 KB 代码 + 32 KB 数据。
 - PS 到软核的程序加载方式：共享 BRAM 启动、Boot ROM、JTAG Debug Module 或组合方案。
-- 共享 BRAM 容量、地址和中断号；AXI4-Lite 控制窗口目前已分配 `0xA000_0000` / `0xA000_1000`。
+- 四 CPU 共享 mailbox/BRAM 的容量、消息格式、PS 访问/仲裁方式、地址和中断号；AXI4-Lite 控制窗口目前已分配 `0xA000_0000` / `0xA000_1000`。
 - V1 是否实现基础中断，还是先只做轮询。

@@ -9,7 +9,7 @@ rtl/
 ├── README.md                         # 本文件：RTL 目录级结构说明
 ├── axil/                             # AXI4-Lite 外设域（已有 RTL）
 │   ├── README.md                     # 模块用途、寄存器、端口方向和时序逻辑
-│   ├── rv64_axil_regs.sv             # 单核 AXI4-Lite 控制/邮箱/IRQ 寄存器块
+│   ├── rv64_axil_regs.sv             # 单核 AXI4-Lite 控制/IRQ 寄存器块（当前含过渡性 MAILBOX）
 │   └── rv64_axil_pair_top.sv         # 双实例例化/综合检查顶层
 └── riscv/                            # RISC-V 域（当前只有结构占位 README）
     ├── README.md
@@ -27,7 +27,7 @@ rtl/
 
 | 目录 | 职责 | 当前状态 |
 |---|---|---|
-| `rtl/axil/` | AXI4-Lite 控制/邮箱外设，供 PS/主机访问 | 已有 RTL，已验证 |
+| `rtl/axil/` | AXI4-Lite 控制外设，供 PS/主机访问；当前 RTL 含过渡性 per-core MAILBOX，目标移除 | 已有 RTL，已验证 |
 | `rtl/riscv/` | RISC-V 软核及其直接相关平台逻辑的总域 | 结构占位，无 RTL |
 | `rtl/riscv/rv32/` | RV32 指令集相关的软核封装/模块 | 结构占位，无 RTL |
 | `rtl/riscv/rv64/` | RV64 指令集相关的软核封装/模块（V1 第一目标） | 结构占位，无 RTL |
@@ -72,7 +72,7 @@ rtl/riscv/rv64/ RV64 #0 ── 中断 ──  rtl/riscv/irq/  ── 中断 ─�
 - `rtl/memory/`：共享 mailbox/BRAM 和必要的存储封装（后续）。
 - `rtl/system/`：将上述模块与 PS 接口、时钟和复位集成为系统顶层（后续）。
 
-共享 mailbox 的逻辑参与者为 A53 #0、A53 #1、RV64 #0、RV64 #1；A53 双核经同一个 PS AXI 端口并用 Linux 逻辑通道区分，RV64 双核各用独立端口。物理访问端口按 3 个规划，具体仲裁与桥接在实现时冻结，详见 [项目需求/需求文档.md](../项目需求/需求文档.md)。
+共享 mailbox 的逻辑参与者为 A53 #0、A53 #1、RV64 #0、RV64 #1；A53 双核经同一个 PS AXI4-Lite 邮箱窗口（规划 4KB，地址 `0xA000_2000`）并用 Linux 逻辑通道区分，RV64 双核各用独立端口。物理访问端口按 3 个规划；共享 mailbox 使用共享 BRAM，PS AXI4-Lite 桥默认与 RV64 #0 共享一个 BRAM 端口并采用带防饥饿的轮询仲裁。默认队列/消息规格和其余约束见 [项目需求/需求文档.md](../项目需求/需求文档.md) 4.4 节。
 
 端序方面，两颗 RV64 固定小端，共享 mailbox 和共享数值数据统一小端；PS 若运行大端 Linux，由 PS 软件访问器转换，PL 不增加双端序桥。详见需求文档 4.3 节和 [rv64 README](riscv/rv64/README.md)。
 
@@ -89,6 +89,7 @@ rtl/riscv/rv64/ RV64 #0 ── 中断 ──  rtl/riscv/irq/  ── 中断 ─�
 
 ## 5. 当前状态
 
-- `rtl/axil/` 已包含可综合 RTL、模块说明和验证记录；`rv64_axil_regs` 已完成定向与随机模块验证并被 PS 主工程例化。
+- `rtl/axil/` 已包含可综合 RTL、模块说明和验证记录；`rv64_axil_regs` 已完成定向与随机模块验证并被 PS 主工程例化。当前 RTL 仍包含过渡性 per-core `MAILBOX[0..3]`；目标架构由共享 mailbox 替代并移除。
+- `rtl/memory/` 尚未创建；共享 mailbox 的默认规格已写入需求 4.4 节，RTL 尚未实现。
 - `rtl/riscv/rv64/`、`rtl/riscv/rv32/`、`rtl/riscv/irq/` 目前只有结构占位 README；RV64 软核选型、ISA 配置和中断实现方案尚未冻结。
 - 后续加入 RISC-V RTL 时，应先更新对应子目录 README，再更新本结构表。

@@ -2,7 +2,7 @@
 
 ## 1. 验证对象与边界
 
-验证对象是单个 `rv64_axil_regs` 寄存器模块（[rtl/axil/rv64_axil_regs.sv](../rtl/axil/rv64_axil_regs.sv)）。目标是验证 AXI4-Lite 从接口、寄存器读写、core 侧控制/状态/邮箱/IRQ 信号，不是验证 RV64 软核算法，也不是板级验证。
+验证对象是单个 `rv64_axil_regs` 寄存器模块（[rtl/axil/rv64_axil_regs.sv](../rtl/axil/rv64_axil_regs.sv)）。当前目标是验证 AXI4-Lite 从接口、寄存器读写、core 侧控制/状态/过渡性 per-core 邮箱/IRQ 信号，不是验证 RV64 软核算法，也不是板级验证。
 
 当前验证使用 Vivado 2020.2 的 xsim，包含两部分：
 
@@ -15,6 +15,8 @@
 - 综合后门级仿真或带 SDF 的时序仿真。
 - 形式验证、完整覆盖率收集和上板实测。
 
+> 目标架构中 per-core `MAILBOX[0..3]` 会由四 CPU 共享 mailbox 替代并移除；当前 RTL 和测试仍是迁移前版本。共享 mailbox 实现后，需要删除本节中的 per-core 邮箱用例，并为共享 mailbox 建立独立验证。
+
 ## 2. 定向测试
 
 测试平台：[sim/tb_rv64_axil_regs.sv](../sim/tb_rv64_axil_regs.sv)
@@ -24,7 +26,7 @@
 - 复位后 ID、VERSION 及只读保护。
 - CONTROL 的 START/HALT/RESET 位和 core 侧输出。
 - BOOT_ADDR 的整字写、字节选通写。
-- MAILBOX0..3 的读写和输出。
+- 当前过渡性 MAILBOX0..3 的读写和输出。
 - AW 先到、W 先到两种通道时序。
 - IRQ 硬件置位、写 1 清除（W1C）、屏蔽和 `irq_o`。
 - 未映射地址读为 0、写被忽略，BRESP/RRESP 为 OKAY。
@@ -96,6 +98,6 @@ Set-Location $d
 ## 5. 后续验证项
 
 1. RV64 软核接入后，把 core 侧状态/PC/中断行为加入模块/子系统验证。
-2. 为四 CPU 共享 mailbox（4 个逻辑参与者）建立独立测试平台，覆盖 PS 逻辑通道和两个 RV64 端口，并进行随机压力测试。
+2. 为四 CPU 共享 mailbox（4 个逻辑参与者、AXI4-Lite 4KB 窗口、12 条有向队列、每队列深度 4、8B 消息头 + 最大 64B payload）建立独立测试平台，覆盖 PS 逻辑通道、两个 RV64 端口、满/空/队列回绕和并发访问，并进行随机压力测试。
 3. 生成 bitstream/XSA 后按 [LINUX_PL_TEST.md](LINUX_PL_TEST.md) 做 PS Linux 访问验证。
 4. 在需要时增加门级仿真、完整覆盖率和形式验证。

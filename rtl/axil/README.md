@@ -1,17 +1,17 @@
 # AXI4-Lite 外设模块说明
 
-本目录（`rtl/axil/`）只存放 **AXI4-Lite 外设**相关的 SystemVerilog RTL：给每个 RV64 软核准备的控制/邮箱寄存器块，以及一个双实例例化/综合检查顶层。RV64 软核本体、TCM、共享 mailbox 和中断控制器以后放在 `rtl/` 的其他子目录中，详见 [rtl/README.md](../README.md)。
+本目录（`rtl/axil/`）只存放 **AXI4-Lite 外设**相关的 SystemVerilog RTL：给每个 RV64 软核准备的控制寄存器块（当前含过渡性 per-core MAILBOX），以及一个双实例例化/综合检查顶层。RV64 软核本体、TCM、共享 mailbox 和中断控制器以后放在 `rtl/` 的其他子目录中，详见 [rtl/README.md](../README.md)。
 
 ## 1. 模块一览
 
 | 文件 | 模块 | 作用 | 当前在主工程中的使用方式 |
 |---|---|---|---|
-| `rv64_axil_regs.sv` | `rv64_axil_regs` | 单个 RV64 软核的 AXI4-Lite 控制、状态、邮箱和中断寄存器 | 封装为自定义 IP，在 PS Block Design 中例化两个实例 |
+| `rv64_axil_regs.sv` | `rv64_axil_regs` | 单个 RV64 软核的 AXI4-Lite 控制、状态和中断寄存器；当前含过渡性 MAILBOX | 封装为自定义 IP，在 PS Block Design 中例化两个实例 |
 | `rv64_axil_pair_top.sv` | `rv64_axil_pair_top` | 两个 `rv64_axil_regs` 的文本例化/综合检查顶层 | 独立例化综合用，不在主 PS Block Design 中 |
 
 > 当前 `rtl/` 下**没有 RV64 软核本体、TCM、共享 BRAM/mailbox 实体、中断控制器或 cache/MMU 逻辑**。这些模块在软核选型和后续集成阶段再加入。
 
-> `rv64_axil_regs` 的 `MAILBOX[0..3]` 是 PS 与**单个 RV64** 之间的 AXI4-Lite 控制消息寄存器，不是四个 CPU 共享 mailbox。四 CPU 共享 mailbox 计划放在 `rtl/memory/`，当前尚未实现。
+> 目标架构中，四 CPU 共享 mailbox 使用独立的 AXI4-Lite 邮箱模块（规划 4KB 窗口，地址 `0xA000_2000`），由 `rtl/memory/` 实现；`rv64_axil_regs` 的 per-core `MAILBOX[0..3]` 将被替代并移除。当前 RTL 和测试仍保留过渡性 MAILBOX，迁移尚未实现。
 
 ## 2. `rv64_axil_regs`
 
@@ -22,7 +22,7 @@
 `rv64_axil_regs` 是一个 32 位 AXI4-Lite Slave，提供单核控制寄存器组：
 
 - PS/主设备通过 AXI4-Lite 读写寄存器；
-- 向软核输出 START/HALT/RESET、BOOT_ADDR、4 个 MAILBOX 和中断信号；
+- 向软核输出 START/HALT/RESET、BOOT_ADDR、中断信号；当前过渡版本还输出 4 个 per-core MAILBOX，目标版本将移除；
 - 从软核接收 PC、STATUS 和 IRQ 事件输入；
 - 支持 `WSTRB` 字节选通写；
 - 支持读/写反压（VALID 挂起至 READY）；
@@ -56,6 +56,8 @@
 | `0x02C` | `MAILBOX3` | 读写 | 0 | 同上 |
 | `0x030` | `IRQ_STATUS` | 读写/W1C | 0 | 硬件通过 `irq_set_i` 置位；软件写 1 清除；同周期置位优先于清除 |
 | `0x034` | `IRQ_ENABLE` | 读写 | 0 | 中断使能 |
+
+> `0x020`–`0x02C` 的 MAILBOX0..3 是当前过渡实现。目标架构中这些寄存器由独立共享 mailbox 替代并移除，对应地址保留；共享 mailbox 使用另一个 4KB AXI4-Lite 窗口。
 
 行为约定：
 
@@ -191,7 +193,8 @@ PS Cortex-A53（Linux，AXI4-Lite 主机）
 - 两个窗口各 4KB，已在 Vivado 2020.2 主工程中映射；
 - 主工程两个 IP 实例目前都使用默认 `CORE_ID = 0x52563634`，软件通过地址区分窗口；
 - `core_pc_i`、`core_status_i`、`irq_set_i` 在主工程中暂时接 0；
-- 两个实例的 core 控制/邮箱/IRQ 输出尚未连接到真实 RV64 软核；
+- 两个实例的 core 控制/IRQ 输出（当前含过渡性 MAILBOX 输出）尚未连接到真实 RV64 软核；
+- 当前工程仍包含 per-core MAILBOX0..3；目标共享 mailbox 的 AXI4-Lite 窗口尚未加入 Vivado 工程；
 - 主工程已完成实现/布线时序验证，尚未生成 bitstream/XSA。
 
 ## 5. 验证
@@ -201,6 +204,8 @@ PS Cortex-A53（Linux，AXI4-Lite 主机）
 | `sim/tb_rv64_axil_regs.sv` | 定向功能测试：寄存器、只读/未映射、WSTRB、AW/W 不同周期、IRQ W1C/屏蔽 | `AXIL_REGS_TEST_PASS` |
 | `sim/tb_rv64_axil_regs_stress.sv` | 512 次写/512 次读随机压力、16 地址槽、参考模型、B/R 反压和 AXI4-Lite 协议监视器 | `AXIL_REGS_STRESS_PASS` |
 
+当前测试仍包含过渡性 per-core `MAILBOX[0..3]` 用例；共享 mailbox 接入、旧寄存器移除时，需要同步更新测试平台和期望结果。
+
 详细验证范围、复现命令和未覆盖项见 [模块级验证](../../docs/MODULE_VERIFICATION.md)。
 
 ## 6. 计划中的 RTL 模块（尚未实现）
@@ -208,7 +213,7 @@ PS Cortex-A53（Linux，AXI4-Lite 主机）
 后续在选定 RV64 软核后，建议增加以下模块：
 
 - RV64 软核封装（连接本地 ITCM/DTCM、控制/状态/IRQ 和 AXI4-Lite 寄存器接口）；
-- 共享 BRAM/mailbox；
+- 四 CPU 共享 mailbox（AXI4-Lite 4KB 窗口、默认队列/消息规格见需求 4.4 节）；
 - 双核顶层（将两个软核和 PS 控制窗口连接起来）。
 
 目前这些模块均不在本目录中，不应在文档或构建脚本中假定它们已存在。

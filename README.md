@@ -26,7 +26,7 @@ riscv/
 │   ├── README.md                  # RTL 目录级结构与分层说明
 │   ├── axil/                      # AXI4-Lite 外设域
 │   │   ├── README.md              # 模块用途、寄存器与时序逻辑
-│   │   ├── rv64_axil_regs.sv      # 单核 AXI4-Lite 控制/状态/邮箱寄存器块
+│   │   ├── rv64_axil_regs.sv      # 单核 AXI4-Lite 控制/IRQ 寄存器（当前含过渡性 MAILBOX）
 │   │   └── rv64_axil_pair_top.sv  # 双实例例化/综合用顶层
 │   └── riscv/                     # RISC-V 域（目前只有分层 README 占位）
 │       ├── README.md
@@ -49,7 +49,7 @@ riscv/
         └── milianke8x2cg_zynq_cfg.tcl  # 米联客 8X-2CG PS 预设
 ```
 
-当前进度：PS + AXI4-Lite 基础 Vivado 工程已生成；AXI4-Lite 寄存器模块已通过 xsim 定向测试和随机压力测试；双实例例化顶层已在 Vivado 2020.2 综合通过；PS 主工程已完成实现/布线，后布线时序全部满足，但尚未生成 bitstream/XSA。RV64 软核、PS Linux/UIO 驱动和四 CPU 共享通信尚未实现。
+当前进度：PS + AXI4-Lite 基础 Vivado 工程已生成；AXI4-Lite 寄存器模块已通过 xsim 定向测试和随机压力测试；双实例例化顶层已在 Vivado 2020.2 综合通过；PS 主工程已完成实现/布线，后布线时序全部满足，但尚未生成 bitstream/XSA。RV64 软核、PS Linux/UIO 驱动、四 CPU 共享 mailbox（PS 侧 AXI4-Lite、4KB 默认规格）和 per-core MAILBOX 迁移尚未实现。
 
 ## 已生成的工程
 

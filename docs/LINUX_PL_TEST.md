@@ -11,7 +11,7 @@ PS 的 M_AXI_GP0（IP 中为 `M_AXI_HPM0_FPD` 地址空间）、PL0 时钟和复
 - PS 的两个 A53 核运行同一个 Linux 实例，端序由整个 Linux 镜像/用户态 ABI 决定，可配置为小端或大端。
 - PL 的两颗 RV64 固定小端；V1 不实现 RISC-V MBE/SBE/UBE 运行时切换，也不在 PL 数据通路增加双端序桥。
 - AXI4-Lite 寄存器固定按小端布局。PS 运行大端 Linux 时，由 Linux 软件使用 `readl()/writel()`、`ioread32()/iowrite32()` 或显式 `le32toh()/htole32()` 转换；不要反转 RTL 的 `WSTRB`、地址或寄存器位序。
-- 共享 mailbox/共享 BRAM 的数值字统一小端。A53 #0 和 A53 #1 是两个逻辑参与者，通过 Linux per-CPU 逻辑通道共用 PS AXI 端口；RV64 #0/RV64 #1 各用独立端口。
+- 共享 mailbox/共享 BRAM 的数值字统一小端。A53 #0 和 A53 #1 是两个逻辑参与者，通过 Linux per-CPU 逻辑通道共用同一个 PS AXI4-Lite 邮箱窗口；RV64 #0/RV64 #1 各用独立端口。共享 mailbox 规划窗口为 `0xA000_2000–0xA000_2FFF`（4KB），当前尚未实现；目标架构中 per-core AXI4-Lite `MAILBOX[0..3]` 由共享 mailbox 替代并移除。
 - RV64 的启动镜像和程序数据始终按 RISC-V 小端生成。PS 即使运行大端 Linux，写原始镜像时也应使用字节复制（如 `memcpy_toio()`），不能按大端整字重新排列整个镜像。
 - 可选按标准 `Zbb rev8` 扩展实现寄存器内字节交换；不增加自定义指令、不修改 GCC，且它不是端序支持的必要条件。
 
@@ -66,6 +66,7 @@ busybox devmem 0xA0001020 32     # 期望 0xCAFEBABE
 - 当前 RV64 软核尚未接入，STATUS/PC 输入和 IRQ 事件输入都接 0，CONTROL/MAILBOX 写入只做寄存器回读，不会控制真实软核。
 - `/dev/mem` 需要内核启用 `CONFIG_DEVMEM`，并可能受 `CONFIG_STRICT_DEVMEM` 或 `iomem=relaxed` 等启动参数限制。如果 `/dev/mem` 无法映射，改用 UIO。
 - 上述 `devmem` 命令默认按小端用户态访问。若 PS 运行大端 Linux，裸 32 位访问会看到字节反转的数值（例如 ID `0x52563634` 会读成 `0x34365652`）；应改用内核驱动中的 `readl()/writel()`，或在用户态显式使用 `le32toh()/htole32()`。RV64 启动镜像仍按 RISC-V 小端字节流写入。
+- 上面的 `0xA0001020` MAILBOX0 示例针对当前 RTL 的过渡性 per-core mailbox。共享 mailbox 实现后该寄存器会被移除，相关测试应迁移到共享 mailbox 的 AXI4-Lite 窗口（规划 `0xA000_2000–0xA000_2FFF`）；当前工程尚未加入该窗口。
 
 ## 4. 正式方式：设备树 + UIO
 

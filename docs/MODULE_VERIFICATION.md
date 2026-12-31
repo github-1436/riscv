@@ -2,7 +2,7 @@
 
 ## 1. 验证对象与边界
 
-验证对象是单个 `rv64_axil_regs` 寄存器模块（[rtl/rv64_axil_regs.sv](../rtl/rv64_axil_regs.sv)）。目标是验证 AXI4-Lite 从接口、寄存器读写、core 侧控制/状态/邮箱/IRQ 信号，不是验证 RV64 软核算法，也不是板级验证。
+验证对象是单个 `rv64_axil_regs` 寄存器模块（[rtl/axil/rv64_axil_regs.sv](../rtl/axil/rv64_axil_regs.sv)）。目标是验证 AXI4-Lite 从接口、寄存器读写、core 侧控制/状态/邮箱/IRQ 信号，不是验证 RV64 软核算法，也不是板级验证。
 
 当前验证使用 Vivado 2020.2 的 xsim，包含两部分：
 
@@ -78,7 +78,7 @@ $vivadoBin = 'D:\Xilinx\Vivado\2020.2\bin'
 $d = 'C:\Users\lenovo\Documents\riscv\build\xsim\axil_regs'
 New-Item -ItemType Directory -Force $d | Out-Null
 Set-Location $d
-& "$vivadoBin\xvlog.bat" --sv ..\..\..\rtl\rv64_axil_regs.sv ..\..\..\sim\tb_rv64_axil_regs.sv
+& "$vivadoBin\xvlog.bat" --sv ..\..\..\rtl\axil\rv64_axil_regs.sv ..\..\..\sim\tb_rv64_axil_regs.sv
 & "$vivadoBin\xelab.bat" tb_rv64_axil_regs -s tb_axil_sim
 & "$vivadoBin\xsim.bat" tb_axil_sim -R
 
@@ -86,7 +86,7 @@ Set-Location $d
 $d = 'C:\Users\lenovo\Documents\riscv\build\xsim\axil_regs_stress'
 New-Item -ItemType Directory -Force $d | Out-Null
 Set-Location $d
-& "$vivadoBin\xvlog.bat" --sv ..\..\..\rtl\rv64_axil_regs.sv ..\..\..\sim\tb_rv64_axil_regs_stress.sv
+& "$vivadoBin\xvlog.bat" --sv ..\..\..\rtl\axil\rv64_axil_regs.sv ..\..\..\sim\tb_rv64_axil_regs_stress.sv
 & "$vivadoBin\xelab.bat" tb_rv64_axil_regs_stress -s tb_axil_stress_sim
 & "$vivadoBin\xsim.bat" tb_axil_stress_sim -R
 ```

@@ -13,8 +13,8 @@ file mkdir $build_dir
 
 create_project -force axil_pair_synth $build_dir -part xczu2cg-sfvc784-1-e
 add_files -norecurse [list \
-    [file join $repo_root rtl rv64_axil_regs.sv] \
-    [file join $repo_root rtl rv64_axil_pair_top.sv] \
+    [file join $repo_root rtl axil rv64_axil_regs.sv] \
+    [file join $repo_root rtl axil rv64_axil_pair_top.sv] \
 ]
 add_files -fileset constrs_1 -norecurse [file join $repo_root constraints rv64_axil_pair.xdc]
 set_property top rv64_axil_pair_top [current_fileset]

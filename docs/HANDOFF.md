@@ -11,13 +11,15 @@
 - 建立 8X-2CG 双 RV64 项目目录和 Git 仓库；根 [README.md](../README.md) 记录目录结构。
 - [项目需求/需求文档.md](../项目需求/需求文档.md) 记录 V1 需求、范围、寄存器、验收标准、风险和待确认项。
 - 根 [AGENTS.md](../AGENTS.md) 记录代理工作约束和当前决策。
-- 在 `rtl/rv64_axil_regs.sv` 实现单核 AXI4-Lite 控制/状态/邮箱/中断寄存器块。
+- 在 `rtl/axil/rv64_axil_regs.sv` 实现单核 AXI4-Lite 控制/状态/邮箱/中断寄存器块。
 - 在 `sim/tb_rv64_axil_regs.sv` 编写定向自检测试平台；Vivado 2020.2 xsim 测试通过（`AXIL_REGS_TEST_PASS`）。
 - 新增 `sim/tb_rv64_axil_regs_stress.sv`：512 次写/512 次读随机压力、16 地址槽覆盖、参考模型比较、B/R 反压和 AXI4-Lite 协议监视器；xsim 通过（`AXIL_REGS_STRESS_PASS`）。
 - 新增 [docs/MODULE_VERIFICATION.md](../docs/MODULE_VERIFICATION.md) 和 [docs/LINUX_PL_TEST.md](../docs/LINUX_PL_TEST.md)，记录模块验证范围和 PS Linux 测 PL 的步骤；`docs/` 下所有文件（包括 AXI4 总线 PDF）均已纳入 Git。
+- RTL 目录已按功能域分层：`rtl/README.md` 描述整体 RTL 结构与规划边界，AXI4-Lite 模块移入 `rtl/axil/`，并在 `rtl/axil/README.md` 中说明模块用途、寄存器、端口方向和时序逻辑。
+- `rtl/riscv/` 已建立 RISC-V 域结构占位：按指令集分 `rv32/`、`rv64/`，中断放在 `rtl/riscv/irq/`，明确中断属于 RISC-V 域；目前这些目录只有 README，没有可综合 RTL。
 - 从本机米联客 8X-2CG SDK 基础工程提取 PS 预设，保存为 `scripts/vivado/milianke8x2cg_zynq_cfg.tcl`；目标板为 C 套餐，PS DDR 调整为 2GB/64-bit。
 - 用 `scripts/vivado/create_project.tcl` 生成 Vivado 2020.2 基础工程：`build/vivado/riscv_2cg/riscv_2cg.xpr`；Block Design 校验通过，目标已生成。
-- 新增双实例例化顶层 `rtl/rv64_axil_pair_top.sv`、约束 `constraints/rv64_axil_pair.xdc` 和综合脚本 `scripts/vivado/synth_axil_pair.tcl`；Vivado 2020.2 综合该顶层通过。
+- 新增双实例例化顶层 `rtl/axil/rv64_axil_pair_top.sv`、约束 `constraints/rv64_axil_pair.xdc` 和综合脚本 `scripts/vivado/synth_axil_pair.tcl`；Vivado 2020.2 综合该顶层通过。
 - 主 PS 工程已运行 Vivado 2020.2 综合、opt/place/route（`route_design Complete!`）；后布线时序全部满足：Setup WNS +6.829ns、Hold WHS +0.005ns、Pulse WPWS +3.500ns，0 failing endpoints，无未约束端点。实现时序脚本为 `scripts/vivado/impl_riscv_2cg.tcl`。
 - [docs/VIVADO.md](../docs/VIVADO.md) 记录工程生成指令、当前工程组成、例化综合、后布线时序结果和已知告警。
 

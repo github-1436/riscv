@@ -18,7 +18,7 @@ set project_name riscv_2cg
 set project_dir [file join $build_root $project_name]
 set ip_repo     [file join $build_root ip_repo]
 set preset_file [file join $script_dir milianke8x2cg_zynq_cfg.tcl]
-set rtl_file    [file join $repo_root rtl rv64_axil_regs.sv]
+set rtl_file    [file join $repo_root rtl axil rv64_axil_regs.sv]
 set part        xczu2cg-sfvc784-1-e
 
 proc fail {message} {

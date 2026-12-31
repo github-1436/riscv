@@ -1,159 +1,90 @@
-# RTL 模块说明
+# RTL 工程结构
 
-本目录存放当前工程的 SystemVerilog RTL 源码。V1 的 RV64 软核本体尚未选定和接入，目前 RTL 部分是给软核准备的 **单核 AXI4-Lite 控制/邮箱寄存器块**，以及一个用于双实例综合验证的顶层示例。
+本文件描述 `rtl/` 目录的整体工程结构、功能域边界和后续扩展方式。**模块级的功能、寄存器、端口和时序逻辑说明放在各功能域子目录的 README 中**，这里不重复。
 
-## 1. 模块一览
-
-| 文件 | 模块 | 作用 | 当前在主工程中的使用方式 |
-|---|---|---|---|
-| `rv64_axil_regs.sv` | `rv64_axil_regs` | 单个 RV64 软核的 AXI4-Lite 控制、状态、邮箱和中断寄存器 | 封装为自定义 IP，在 PS Block Design 中例化两个实例 |
-| `rv64_axil_pair_top.sv` | `rv64_axil_pair_top` | 两个 `rv64_axil_regs` 的文本例化/综合检查顶层 | 独立例化综合用，不在主 PS Block Design 中 |
-
-> 当前 RTL 目录**没有 RV64 软核本体、TCM、共享 BRAM/mailbox 实体或 cache/MMU 逻辑**。这些模块在软核选型和后续集成阶段再加入。
-
-## 2. `rv64_axil_regs`
-
-文件：[rv64_axil_regs.sv](rv64_axil_regs.sv)
-
-### 2.1 功能
-
-`rv64_axil_regs` 是一个 32 位 AXI4-Lite Slave，提供单核控制寄存器组：
-
-- PS/主设备通过 AXI4-Lite 读写寄存器；
-- 向软核输出 START/HALT/RESET、BOOT_ADDR、4 个 MAILBOX 和中断信号；
-- 从软核接收 PC、STATUS 和 IRQ 事件输入；
-- 支持 `WSTRB` 字节选通写；
-- 支持读/写反压（VALID 挂起至 READY）；
-- 支持 AW 和 W 在不同时钟周期到达；
-- 将 `irq_set_i` 作为硬件事件输入，`IRQ_STATUS` 支持写 1 清除（W1C）。
-
-该模块不是 RV64 的指令/数据存储器总线，真正的软核和 TCM 不在此模块内。
-
-### 2.2 参数
-
-| 参数 | 默认值 | 说明 |
-|---|---|---|
-| `CORE_ID` | `32'h5256_3634` | ID 寄存器读数；默认是 ASCII “RV64” |
-| `VERSION` | `32'h0001_0000` | VERSION 寄存器读数 |
-
-### 2.3 寄存器映射
-
-地址窗口为 4KB，只使用低 12 位地址；数据宽度 32 位。
-
-| 偏移 | 名称 | 访问 | 复位值 | 说明 |
-|---|---|---|---|---|
-| `0x000` | `ID` | 只读 | `CORE_ID` | 核心/寄存器模块标识 |
-| `0x004` | `VERSION` | 只读 | `VERSION` | 寄存器接口版本 |
-| `0x008` | `CONTROL` | 读写 | 0 | bit0 START、bit1 HALT、bit2 RESET；其他位保留 |
-| `0x00C` | `STATUS` | 只读 | — | 来自 `core_status_i`；bit0 running、bit1 halted、bit2 fault 为当前约定，具体由软核定义 |
-| `0x010` | `PC` | 只读 | — | 来自 `core_pc_i` |
-| `0x014` | `BOOT_ADDR` | 读写 | 0 | 启动地址 |
-| `0x020` | `MAILBOX0` | 读写 | 0 | PS 与软核之间的消息寄存器 |
-| `0x024` | `MAILBOX1` | 读写 | 0 | 同上 |
-| `0x028` | `MAILBOX2` | 读写 | 0 | 同上 |
-| `0x02C` | `MAILBOX3` | 读写 | 0 | 同上 |
-| `0x030` | `IRQ_STATUS` | 读写/W1C | 0 | 硬件通过 `irq_set_i` 置位；软件写 1 清除；同周期置位优先于清除 |
-| `0x034` | `IRQ_ENABLE` | 读写 | 0 | 中断使能 |
-
-行为约定：
-
-- `IRQ_STATUS` 支持按位写 1 清除；同一周期内若硬件置位和软件清除同时发生，置位优先，避免丢失新事件。
-- `irq_o = |(IRQ_STATUS & IRQ_ENABLE)`，即状态和使能按位与后做归约或。
-- `CONTROL[0]=START`、`CONTROL[1]=HALT`、`CONTROL[2]=RESET` 以电平形式输出给软核。
-- 未映射地址读为 0、写忽略；只读寄存器写忽略；BRESP/RRESP 恒为 OKAY。
-- 写通道支持字节选通；未选通字节保持原值。
-- 最多一个未完成写和一个未完成读；AW/W 独立捕获，BVALID/RVALID 在对应 READY 握手前保持。
-
-### 2.4 端口与方向
-
-AXI4-Lite 从机接口（主机 = PS/AXI Interconnect，从机 = 本模块）：
-
-| 方向 | 信号 |
-|---|---|
-| 主机 → 从机（本模块输入） | `s_axi_awaddr`、`s_axi_awprot`、`s_axi_awvalid`、`s_axi_wdata`、`s_axi_wstrb`、`s_axi_wvalid`、`s_axi_bready`、`s_axi_araddr`、`s_axi_arprot`、`s_axi_arvalid`、`s_axi_rready` |
-| 从机 → 主机（本模块输出） | `s_axi_awready`、`s_axi_wready`、`s_axi_bresp`、`s_axi_bvalid`、`s_axi_arready`、`s_axi_rdata`、`s_axi_rresp`、`s_axi_rvalid` |
-
-`AW` 写地址请求由主机发往从机：`AWADDR/AWPROT/AWVALID` 是输入，`AWREADY` 由从机返回。时钟 `s_axi_aclk` 和复位 `s_axi_aresetn` 由系统输入，不属于 AXI 读写请求通道方向。
-
-core 侧信号方向（不是 AXI 主从关系）：
-
-| 方向 | 信号 |
-|---|---|
-| 软核 → 寄存器模块 | `core_pc_i`、`core_status_i`、`irq_set_i` |
-| 寄存器模块 → 软核 | `core_start_o`、`core_halt_o`、`core_reset_o`、`boot_addr_o`、`mailbox0_o`..`mailbox3_o`、`irq_o` |
-
-### 2.5 实现约束
-
-- 使用异步低有效复位；复位时协议状态和软件可见寄存器都清零。
-- 使用 SystemVerilog 可综合子集，Vivado 2020.2 综合/仿真已验证。
-- 该模块已被封装为 `user:user:rv64_axil_regs:1.0` 自定义 IP。
-
-## 3. `rv64_axil_pair_top`
-
-文件：[rv64_axil_pair_top.sv](rv64_axil_pair_top.sv)
-
-### 3.1 功能
-
-`rv64_axil_pair_top` 是一个用于 RTL 例化/综合检查的顶层：
-
-- 例化两个 `rv64_axil_regs`：`u_rv64_axil_0` 和 `u_rv64_axil_1`；
-- 两个实例有独立的 AXI4-Lite 从口 `s0_axi_*` / `s1_axi_*`；
-- 两个实例有独立的 core 侧端口 `core0_*` / `core1_*`；
-- 两个实例共享 `clk` 和低有效复位 `resetn`，但寄存器状态互不共享；
-- `u_rv64_axil_0.CORE_ID = 32'h5256_3634`，`u_rv64_axil_1.CORE_ID = 32'h5256_3635`，便于区分两个窗口。
-
-### 3.2 使用范围
-
-这个顶层是**文本例化示例**，用于：
-
-- 证明两个寄存器模块可以同时例化、编译和综合；
-- 作为以后把真正的 RV64 软核接进来的参考端口列表；
-- 提供独立综合检查的资源基线。
-
-主 PS Block Design 不使用这个顶层作为顶层；主工程使用两个封装后的 `rv64_axil_regs` IP 实例，通过 AXI Interconnect 连接。独立综合约束为 `constraints/rv64_axil_pair.xdc`，综合结果为 438 LUT、622 FF、0 BRAM、0 DSP。
-
-## 4. 当前系统集成关系
-
-PS 工程中的 AXI4-Lite 控制窗口：
+## 1. 当前 RTL 目录
 
 ```text
-PS Cortex-A53（Linux，AXI4-Lite 主机）
-        │
-   AXI Interconnect
-        ├─ 0xA000_0000 窗口 → rv64_axil_0（rv64_axil_regs 实例）
-        └─ 0xA000_1000 窗口 → rv64_axil_1（rv64_axil_regs 实例）
+rtl/
+├── README.md                         # 本文件：RTL 目录级结构说明
+├── axil/                             # AXI4-Lite 外设域（已有 RTL）
+│   ├── README.md                     # 模块用途、寄存器、端口方向和时序逻辑
+│   ├── rv64_axil_regs.sv             # 单核 AXI4-Lite 控制/邮箱/IRQ 寄存器块
+│   └── rv64_axil_pair_top.sv         # 双实例例化/综合检查顶层
+└── riscv/                            # RISC-V 域（当前只有结构占位 README）
+    ├── README.md
+    ├── rv32/                         # RV32 指令集相关模块（占位）
+    │   └── README.md
+    ├── rv64/                         # RV64 指令集相关模块（占位）
+    │   └── README.md
+    └── irq/                          # RISC-V 中断相关逻辑（占位）
+        └── README.md
 ```
 
-当前状态：
+当前**可综合 RTL 只有 `rtl/axil/` 下的两个模块**；`rtl/riscv/` 及其 `rv32/`、`rv64/`、`irq/` 目前仅用于表达目录分层，不含可综合 RTL。
 
-- 两个窗口各 4KB，已在 Vivado 2020.2 主工程中映射；
-- 主工程两个 IP 实例目前都使用默认 `CORE_ID = 0x52563634`，软件通过地址区分窗口；
-- `core_pc_i`、`core_status_i`、`irq_set_i` 在主工程中暂时接 0；
-- 两个实例的 core 控制/邮箱/IRQ 输出尚未连接到真实 RV64 软核；
-- 主工程已完成实现/布线时序验证，尚未生成 bitstream/XSA。
+## 2. 功能域与分层
 
-## 5. 验证
-
-| 测试平台 | 内容 | 结果 |
+| 目录 | 职责 | 当前状态 |
 |---|---|---|
-| `sim/tb_rv64_axil_regs.sv` | 定向功能测试：寄存器、只读/未映射、WSTRB、AW/W 不同周期、IRQ W1C/屏蔽 | `AXIL_REGS_TEST_PASS` |
-| `sim/tb_rv64_axil_regs_stress.sv` | 512 次写/512 次读随机压力、16 地址槽、参考模型、B/R 反压和 AXI4-Lite 协议监视器 | `AXIL_REGS_STRESS_PASS` |
+| `rtl/axil/` | AXI4-Lite 控制/邮箱外设，供 PS/主机访问 | 已有 RTL，已验证 |
+| `rtl/riscv/` | RISC-V 软核及其直接相关平台逻辑的总域 | 结构占位，无 RTL |
+| `rtl/riscv/rv32/` | RV32 指令集相关的软核封装/模块 | 结构占位，无 RTL |
+| `rtl/riscv/rv64/` | RV64 指令集相关的软核封装/模块（V1 第一目标） | 结构占位，无 RTL |
+| `rtl/riscv/irq/` | RISC-V 中断控制器/中断汇聚；硬中断和系统级软中断 | 结构占位，无 RTL |
+| `rtl/memory/` | 共享 BRAM/mailbox、数据缓冲（后续建立） | 规划，尚未创建 |
+| `rtl/system/` | 双核/PS 系统顶层、时钟复位、模块互连（后续建立） | 规划，尚未创建 |
 
-详细验证范围、复现命令和未覆盖项见 [模块级验证](../docs/MODULE_VERIFICATION.md)。
+分层规则：
 
-## 6. 计划中的 RTL 模块（尚未实现）
+- RISC-V 相关逻辑统一放在 `rtl/riscv/`，并在其下按指令集分 `rv32/`、`rv64/`；中断是 RISC-V 域的一部分，放在 `rtl/riscv/irq/`，**不再单独建立顶层 `rtl/irq/`**。
+- AXI4-Lite 外设与 RISC-V 核分域，放在 `rtl/axil/`；软核封装通过端口接入 AXI4-Lite 寄存器块。
+- 共享 mailbox/BRAM 和系统顶层如后续需要再分别建立 `rtl/memory/`、`rtl/system/`，不要把互连、软核和中断全部混入一个目录。
+- 规划中的 `rtl/memory/`、`rtl/system/` 当前不存在，构建脚本不得假定其中有文件。
 
-后续在选定 RV64 软核后，建议增加以下模块：
+## 3. 系统级关系（设计目标）
 
-- RV64 软核封装（连接本地 ITCM/DTCM、控制/状态/IRQ 和 AXI4-Lite 寄存器接口）；
-- 共享 BRAM/mailbox；
-- 双核顶层（将两个软核和 PS 控制窗口连接起来）。
+当前只有 `rtl/axil/` 已实现，下面的软核和中断连接是后续集成目标：
 
-目前这些模块均不在本目录中，不应在文档或构建脚本中假定它们已存在。
+```text
+                    PS Cortex-A53 / Linux
+                            │
+                       AXI4-Lite 控制
+                            ▼
+   ┌──────────────────── AXI Interconnect ────────────────────┐
+   │                                                           │
+   ▼                                                           ▼
+rtl/axil/ 窗口 0                                         rtl/axil/ 窗口 1
+   │                                                           │
+   ▼                                                           ▼
+rtl/riscv/rv64/ RV64 #0 ── 中断 ──  rtl/riscv/irq/  ── 中断 ──  rtl/riscv/rv64/ RV64 #1
+   │                                                           │
+   └────────────── rtl/memory/ 共享 mailbox / BRAM ─────────────┘
+                            │
+                  rtl/system/ 顶层集成
+```
 
-## 7. 相关文档
+职责边界：
 
-- [项目需求文档](../项目需求/需求文档.md)
-- [模块级验证](../docs/MODULE_VERIFICATION.md)
-- [Vivado 工程说明](../docs/VIVADO.md)
-- [PS Linux 测试 PL](../docs/LINUX_PL_TEST.md)
+- `rtl/axil/`：PS/主机可访问的 AXI4-Lite 寄存器从口；不包含 RV64 核本体和 TCM。
+- `rtl/riscv/rv32/`、`rtl/riscv/rv64/`：对应指令集的软核封装和 ISA 相关模块。
+- `rtl/riscv/irq/`：RISC-V 硬中断和系统级软中断的汇聚、屏蔽、优先级及应答逻辑。
+- `rtl/memory/`：共享 mailbox/BRAM 和必要的存储封装（后续）。
+- `rtl/system/`：将上述模块与 PS 接口、时钟和复位集成为系统顶层（后续）。
+
+## 4. 文档约定
+
+- 新增 RTL 使用 SystemVerilog（`.sv`），只使用可综合子集。
+- 每个功能域子目录必须有 README，至少说明：
+  - 每个文件对应模块的用途；
+  - 端口方向、寄存器/接口定义；
+  - 时钟、复位、状态更新、输入/输出握手、并发事件优先级等时序逻辑；
+  - 与系统其他模块的连接关系、当前状态和限制。
+- RTL 根目录 README 只维护整体结构和分层边界，不代替子目录 README 的模块细节。
+- 当前模块细节见 [axil/README.md](axil/README.md)、[riscv/README.md](riscv/README.md)；各 ISA/中断子目录的占位说明也各自位于其 README 中。
+
+## 5. 当前状态
+
+- `rtl/axil/` 已包含可综合 RTL、模块说明和验证记录；`rv64_axil_regs` 已完成定向与随机模块验证并被 PS 主工程例化。
+- `rtl/riscv/rv64/`、`rtl/riscv/rv32/`、`rtl/riscv/irq/` 目前只有结构占位 README；RV64 软核选型、ISA 配置和中断实现方案尚未冻结。
+- 后续加入 RISC-V RTL 时，应先更新对应子目录 README，再更新本结构表。

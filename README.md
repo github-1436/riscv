@@ -22,9 +22,19 @@ riscv/
 ├── 项目需求/
 │   └── 需求文档.md                 # V1 项目需求基线
 ├── rtl/
-│   ├── README.md                  # RTL 模块功能与集成说明
-│   ├── rv64_axil_regs.sv          # 单核 AXI4-Lite 控制/状态/邮箱寄存器块
-│   └── rv64_axil_pair_top.sv      # 双实例例化/综合用顶层
+│   ├── README.md                  # RTL 目录级结构与分层说明
+│   ├── axil/                      # AXI4-Lite 外设域
+│   │   ├── README.md              # 模块用途、寄存器与时序逻辑
+│   │   ├── rv64_axil_regs.sv      # 单核 AXI4-Lite 控制/状态/邮箱寄存器块
+│   │   └── rv64_axil_pair_top.sv  # 双实例例化/综合用顶层
+│   └── riscv/                     # RISC-V 域（目前只有分层 README 占位）
+│       ├── README.md
+│       ├── rv32/
+│       │   └── README.md
+│       ├── rv64/
+│       │   └── README.md
+│       └── irq/
+│           └── README.md
 ├── sim/
 │   ├── tb_rv64_axil_regs.sv       # AXI4-Lite 寄存器定向自检测试平台
 │   └── tb_rv64_axil_regs_stress.sv  # 随机压力测试 + AXI4-Lite 协议监视器
@@ -92,7 +102,7 @@ riscv/
 
 ## 例化与综合
 
-双实例例化顶层 `rtl/rv64_axil_pair_top.sv` 已用 Vivado 2020.2 在 `xczu2cg-sfvc784-1-e` 上完成综合检查（0 errors、0 warnings）：438 LUT、622 FF、0 BRAM、0 DSP；100MHz setup WNS +8.570ns。综合阶段的 hold 估计为 -0.057ns，需要在后续实现/布线阶段确认。
+双实例例化顶层 `rtl/axil/rv64_axil_pair_top.sv` 已用 Vivado 2020.2 在 `xczu2cg-sfvc784-1-e` 上完成综合检查（0 errors、0 warnings）：438 LUT、622 FF、0 BRAM、0 DSP；100MHz setup WNS +8.570ns。综合阶段的 hold 估计为 -0.057ns，需要在后续实现/布线阶段确认。
 
 综合命令：
 
@@ -139,7 +149,8 @@ riscv/
 ## 文档入口
 
 - [项目需求文档](项目需求/需求文档.md)：V1 目标、C 套餐硬件资源、AXI4-Lite 寄存器定义、双核架构、存储与缓存策略、验收标准、风险与待确认项。
-- [RTL 模块说明](rtl/README.md)：每个 RTL 模块的功能、寄存器、端口方向、集成状态和验证。
+- [RTL 工程结构](rtl/README.md)：RTL 按功能域分层的结构、规划目录和系统级关系。
+- [AXI4-Lite 模块说明](rtl/axil/README.md)：每个 AXI4-Lite 模块的功能、寄存器、端口方向和时序逻辑。
 - [AGENTS.md](AGENTS.md)：DSH 工作区指令，记录已定约束、编码规范、下一步和禁止事项。
 - [docs/HANDOFF.md](docs/HANDOFF.md)：当前进度、架构、风险和跨设备接续方法。
 - [docs/VIVADO.md](docs/VIVADO.md)：Vivado 2020.2 工程生成方法、当前工程内容和已知告警。

@@ -33,7 +33,7 @@ build/vivado/riscv_2cg/riscv_2cg.xpr
 
 `scripts/vivado/create_project.tcl` 依次完成：
 
-1. 用 `rtl/rv64_axil_regs.sv` 封装自定义 IP `user:user:rv64_axil_regs:1.0`，放入 `build/vivado/ip_repo`。
+1. 用 `rtl/axil/rv64_axil_regs.sv` 封装自定义 IP `user:user:rv64_axil_regs:1.0`，放入 `build/vivado/ip_repo`。
 2. 新建 Vivado 工程，并添加自建 IP 仓库。
 3. 以 `scripts/vivado/milianke8x2cg_zynq_cfg.tcl` 为 PS 预设创建 `zynq_ultra_ps_e:3.3`。
 4. 按 C 套餐覆盖：
@@ -63,7 +63,7 @@ RV64 软核尚未接入；两个寄存器 IP 的 `core_pc_i`、`core_status_i`�
 
 ## 双实例例化与综合
 
-例化代码：[rtl/rv64_axil_pair_top.sv](../rtl/rv64_axil_pair_top.sv)
+例化代码：[rtl/axil/rv64_axil_pair_top.sv](../rtl/axil/rv64_axil_pair_top.sv)
 
 该顶层包含两个 `rv64_axil_regs` 实例：
 

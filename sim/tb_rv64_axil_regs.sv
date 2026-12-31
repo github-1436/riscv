@@ -1,10 +1,9 @@
 `timescale 1ns/1ps
 
-// Self-checking AXI4-Lite master testbench for rv64_axil_regs.
-// It drives only the slave-side AXI4-Lite interface and observes the core-side
-// status/PC/IRQ inputs, so a pass means the register block behaves correctly
-// independently of any real RV64 core implementation. All checks increment
-// "errors"; the test ends with $fatal unless every check passed.
+// 用于 rv64_axil_regs 的自检 AXI4-Lite 主设备测试平台。
+// 它只驱动 AXI4-Lite 从接口并观察 core 侧的 status/PC/IRQ 输入，因此测试通过
+// 表示寄存器模块本身行为正确，不依赖真实 RV64 软核实现。每个检查都会累加
+// "errors"；只有全部检查通过，仿真才正常结束，否则调用 $fatal 报错。
 module tb_rv64_axil_regs;
 
     logic        clk;
@@ -96,13 +95,12 @@ module tb_rv64_axil_regs;
         .irq_o         (irq_o)
     );
 
-    // 10 ns period = 100 MHz, matching the PL clock target in the project.
+    // 10ns 周期 = 100MHz，与工程中的 PL 时钟目标一致。
     initial clk = 1'b0;
     always #5 clk = ~clk;
 
-    // Compare a full 32-bit value and print a readable PASS/FAIL line. These
-    // helpers deliberately continue after a failure so one simulation run
-    // reports as many broken register behaviors as possible.
+    // 比较完整的 32 位值并打印可读的 PASS/FAIL 行。失败后仍继续执行，
+    // 使一次仿真可以同时报告多个寄存器行为错误。
     task automatic expect32(
         input string       name,
         input logic [31:0] got,
@@ -133,13 +131,12 @@ module tb_rv64_axil_regs;
         end
     endtask
 
-    // Perform one complete AXI4-Lite write transaction.
-    //   aw_delay / w_delay: number of extra clock cycles before that channel
-    //   asserts VALID. Both values default to 0 for the normal case, but the
-    //   test calls this task with asymmetric delays to verify that the slave
-    //   captures AW and W independently.
-    // BREADY is held high while waiting for BVALID. The task also checks that
-    // BRESP is OKAY, so every write implicitly verifies a well-formed response.
+    // 完成一次 AXI4-Lite 写事务。
+    //   aw_delay / w_delay：对应通道在拉高 VALID 前额外等待的时钟周期数。
+    //   正常情况下两者均为 0；测试会故意传入不对称的延迟，以验证从设备能够
+    //   独立捕获先到达的 AW 或 W 通道。
+    // 等待 BVALID 期间 BREADY 始终保持高电平。任务还会检查 BRESP 是否为 OKAY，
+    // 因此每次写操作都隐式验证了响应格式。
     task automatic axil_write(
         input logic [11:0] addr,
         input logic [31:0] data,
@@ -185,8 +182,8 @@ module tb_rv64_axil_regs;
         end
     endtask
 
-    // Perform one complete AXI4-Lite read. RDATA is sampled while RVALID is
-    // high and before the RREADY handshake consumes it; RRESP must be OKAY.
+    // 完成一次 AXI4-Lite 读事务。在 RVALID 为高且 RREADY 握手完成之前采样 RDATA，
+    // 并检查 RRESP 必须为 OKAY。
     task automatic axil_read(
         input logic [11:0] addr,
         output logic [31:0] data
@@ -219,10 +216,8 @@ module tb_rv64_axil_regs;
         end
     endtask
 
-    // Main stimulus. Keep the reset asserted for several cycles so every
-    // register and AXI response flop has a defined reset value, then bring the
-    // slave out of reset at a falling edge to avoid a same-edge race between
-    // the DUT and the testbench stimulus in simulation.
+    // 主激励。先保持若干周期复位，使所有寄存器和 AXI 响应触发器获得确定的复位值；
+    // 然后在时钟下降沿释放复位，避免仿真中测试平台激励与被测设计发生在同一个边沿。
     initial begin
         resetn = 1'b0;
         awaddr = 12'h000;
@@ -241,15 +236,13 @@ module tb_rv64_axil_regs;
         irq_set_i = 32'h0000_0000;
         errors = 0;
 
-        // Release reset away from the active clock edge after all flops have
-        // seen several reset cycles.
+        // 在所有触发器经历多个复位周期后，于非有效时钟边沿释放复位。
         repeat (5) @(posedge clk);
         @(negedge clk);
         resetn = 1'b1;
 
-        // Phase 1: hard-coded identity and read-only protection. A write to ID
-        // or VERSION must complete on AXI but leave the parameter value intact.
-        // ID / VERSION and read-only behavior.
+        // 阶段 1：硬编码标识和只读保护。向 ID/VERSION 写入必须正常完成 AXI 事务，
+        // 但参数值应保持不变。
         axil_read(ADDR_ID, rd);
         expect32("ID", rd, 32'h5256_3634);
         axil_read(ADDR_VERSION, rd);
@@ -261,7 +254,7 @@ module tb_rv64_axil_regs;
         axil_read(ADDR_VERSION, rd);
         expect32("VERSION after write (RO)", rd, 32'h0001_0000);
 
-        // Core status and PC inputs are read-only.
+        // core 的 STATUS 和 PC 输入在寄存器视图中为只读。
         core_status_i = 32'h0000_0005;
         core_pc_i = 32'h8000_0000;
         axil_read(ADDR_STATUS, rd);
@@ -275,9 +268,8 @@ module tb_rv64_axil_regs;
         axil_read(ADDR_PC, rd);
         expect32("PC after write (RO)", rd, 32'h8000_0000);
 
-        // Phase 3: CONTROL is software-write/control-side-read. Check all three
-        // implemented bits, then verify the upper (reserved) bits read as zero.
-        // CONTROL bit fields and outputs.
+        // 阶段 3：CONTROL 由软件写入、由 core 侧读取。检查三个已实现的位，
+        // 再验证高位保留位读回为 0。
         axil_write(ADDR_CONTROL, 32'h0000_0007, 4'hF, 0, 0);
         axil_read(ADDR_CONTROL, rd);
         expect32("CONTROL 0x7", rd, 32'h0000_0007);
@@ -292,7 +284,7 @@ module tb_rv64_axil_regs;
         axil_read(ADDR_CONTROL, rd);
         expect32("CONTROL reserved bits", rd, 32'h0000_0000);
 
-        // BOOT_ADDR full and byte-strobed writes.
+        // BOOT_ADDR 的整字写入和字节选通写入。
         axil_write(ADDR_BOOT_ADDR, 32'h1234_5678, 4'hF, 0, 0);
         axil_read(ADDR_BOOT_ADDR, rd);
         expect32("BOOT_ADDR", rd, 32'h1234_5678);
@@ -301,7 +293,7 @@ module tb_rv64_axil_regs;
         axil_read(ADDR_BOOT_ADDR, rd);
         expect32("BOOT_ADDR strobes", rd, 32'h12BB_56DD);
 
-        // Mailbox registers and outputs.
+        // 邮箱寄存器的读写及其 core 侧输出。
         axil_write(ADDR_MAILBOX0, 32'h1111_1111, 4'hF, 0, 0);
         axil_write(ADDR_MAILBOX1, 32'h2222_2222, 4'hF, 0, 0);
         axil_write(ADDR_MAILBOX2, 32'h3333_3333, 4'hF, 0, 0);
@@ -319,10 +311,8 @@ module tb_rv64_axil_regs;
         expect32("mailbox2_o", mailbox2_o, 32'h3333_3333);
         expect32("mailbox3_o", mailbox3_o, 32'h4444_4444);
 
-        // Phase 6: the AXI4-Lite spec does not require AWVALID and WVALID to be
-        // simultaneous. Exercise both orderings to catch any slave that uses
-        // only the current-cycle inputs instead of holding the first channel.
-        // AW and W channels may arrive in different cycles.
+        // 阶段 6：AXI4-Lite 规范不要求 AWVALID 和 WVALID 同时有效。
+        // 分别测试两种先后顺序，以发现没有保持先到通道、只使用当前周期输入的从设备。
         axil_write(ADDR_BOOT_ADDR, 32'hCAFE_BABE, 4'hF, 0, 3);
         axil_read(ADDR_BOOT_ADDR, rd);
         expect32("BOOT_ADDR AW before W", rd, 32'hCAFE_BABE);
@@ -330,7 +320,7 @@ module tb_rv64_axil_regs;
         axil_read(ADDR_BOOT_ADDR, rd);
         expect32("BOOT_ADDR W before AW", rd, 32'h0BAD_F00D);
 
-        // IRQ: hardware set, W1C clear, mask.
+        // IRQ：硬件置位、写 1 清除以及中断屏蔽。
         axil_write(ADDR_IRQ_ENABLE, 32'h0000_0001, 4'hF, 0, 0);
         @(negedge clk);
         irq_set_i = 32'h0000_0001;
@@ -357,12 +347,12 @@ module tb_rv64_axil_regs;
         axil_read(ADDR_IRQ_STATUS, rd);
         expect32("IRQ_STATUS final clear", rd, 32'h0000_0000);
 
-        // Unmapped reads return zero; writes are ignored without bus error.
+        // 未映射地址读为 0；写入被忽略且不产生总线错误。
         axil_read(12'h100, rd);
         expect32("unmapped read", rd, 32'h0000_0000);
         axil_write(12'h100, 32'hFFFF_FFFF, 4'hF, 0, 0);
 
-        // A non-zero error count fails the simulation so CI/make can detect it.
+        // 只要错误计数非零就让仿真失败，便于 CI 或 make 检测。
         if (errors == 0) begin
             $display("AXIL_REGS_TEST_PASS");
             $finish;
@@ -371,6 +361,7 @@ module tb_rv64_axil_regs;
         end
     end
 
+    // 仿真超时保护：如果 AXI 握手卡死，避免仿真无限运行。
     initial begin
         #2000000;
         $fatal(1, "AXIL_REGS_TEST_TIMEOUT");

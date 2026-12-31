@@ -1,7 +1,7 @@
-# Milianke 8X-2CG Zynq UltraScale+ PS preset.
-# Source: Milianke 8X-2CG SDK base example, file milianke8x2cg_zynq_cfg.tcl.
-# The project generator applies this preset and overrides DDR width/capacity
-# and PL clock/reset enable for the C-package board (2GB, 64-bit DDR4).
+# 米联客 8X-2CG Zynq UltraScale+ PS 预设。
+# 来源：米联客 8X-2CG SDK 基础示例中的 milianke8x2cg_zynq_cfg.tcl。
+# 工程生成脚本会应用该预设，再按 C 套餐板卡（2GB、64 位 DDR4）覆盖 DDR 宽度/容量
+# 以及 PL 时钟/复位使能。下面只保留原始预设内容，便于追溯。
 proc getPresetInfo {} {
   return [dict create name {milianke8x2cg_zynq_cfg} description {milianke8x2cg_zynq_cfg}  vlnv xilinx.com:ip:zynq_ultra_ps_e:3.3 display_name {milianke8x2cg_zynq_cfg} ]
 }

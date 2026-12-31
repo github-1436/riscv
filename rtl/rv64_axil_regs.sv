@@ -1,30 +1,27 @@
 `timescale 1ns/1ps
 
-// Per-core AXI4-Lite control and mailbox register block.
+// 单核 AXI4-Lite 控制与邮箱寄存器模块。
 //
-// Register map (32-bit data, 4 KB window):
-//   0x000 ID          RO  core identifier ("RV64" = 0x5256_3634)
-//   0x004 VERSION     RO  register interface version
-//   0x008 CONTROL     RW  bit0 START, bit1 HALT, bit2 RESET
-//   0x00C STATUS      RO  core_status_i
-//   0x010 PC          RO  core_pc_i
-//   0x014 BOOT_ADDR   RW
-//   0x020..0x02C      RW  MAILBOX0..MAILBOX3
-//   0x030 IRQ_STATUS  RW1C, hardware events set bits through irq_set_i
-//   0x034 IRQ_ENABLE  RW  IRQ output is |(IRQ_STATUS & IRQ_ENABLE)
+// 寄存器映射（32 位数据，4KB 地址窗口）：
+//   0x000 ID          只读  核心标识（"RV64" = 0x5256_3634）
+//   0x004 VERSION     只读  寄存器接口版本
+//   0x008 CONTROL     读写  bit0 START、bit1 HALT、bit2 RESET
+//   0x00C STATUS      只读  来自 core_status_i
+//   0x010 PC          只读  来自 core_pc_i
+//   0x014 BOOT_ADDR   读写
+//   0x020..0x02C      读写  MAILBOX0..MAILBOX3
+//   0x030 IRQ_STATUS  写 1 清除；硬件事件通过 irq_set_i 置位
+//   0x034 IRQ_ENABLE  读写  中断输出为 |(IRQ_STATUS & IRQ_ENABLE)
 //
-// Implementation notes:
-// - This block is a small AXI4-Lite slave; it is not the RV64 instruction or
-//   data memory bus. The actual core/TCM stays outside this register block.
-// - AXI4-Lite guarantees one address/data phase per channel, but it does not
-//   require AW and W to arrive in the same clock cycle. Each channel is captured
-//   into its own holding register and the write commits only when both exist.
-// - At most one write and one read are outstanding. This keeps the slave small,
-//   removes the need for a write skid buffer queue, and makes the response
-//   ordering predictable for the PS Linux driver.
-// - BRESP and RRESP are always OKAY. Writes to read-only or unmapped offsets
-//   are deliberately ignored instead of producing a bus fault; that is easier
-//   to diagnose from software while bringing up the system.
+// 实现说明：
+// - 该模块是小型 AXI4-Lite 从设备，不是 RV64 的指令/数据存储总线；
+//   真正的软核和 TCM 位于本寄存器模块之外。
+// - AXI4-Lite 不要求 AW 和 W 在同一时钟周期到达；本模块分别捕获两个通道，
+//   只有地址和数据都到达后才真正提交写操作。
+// - 最多同时存在一个未完成写操作和一个未完成读操作。这样无需写缓冲队列，
+//   也便于 PS Linux 驱动确定响应顺序。
+// - BRESP/RRESP 恒为 OKAY。对只读或未映射地址的写操作会被忽略而不是报总线错误，
+//   便于系统启动阶段从软件侧排查问题。
 module rv64_axil_regs #(
     parameter logic [31:0] CORE_ID = 32'h5256_3634,
     parameter logic [31:0] VERSION = 32'h0001_0000
@@ -64,8 +61,8 @@ module rv64_axil_regs #(
     output logic        irq_o
 );
 
-    // Word-aligned register offsets. Only s_axi_*addr[11:0] is decoded, so this
-    // block occupies exactly one 4 KB AXI4-Lite aperture.
+    // 按字对齐的寄存器偏移。只译码 s_axi_*addr[11:0]，
+    // 因此整个寄存器块恰好占用一个 4KB AXI4-Lite 地址窗口。
     localparam logic [11:0] ADDR_ID         = 12'h000;
     localparam logic [11:0] ADDR_VERSION    = 12'h004;
     localparam logic [11:0] ADDR_CONTROL    = 12'h008;
@@ -79,9 +76,8 @@ module rv64_axil_regs #(
     localparam logic [11:0] ADDR_IRQ_STATUS = 12'h030;
     localparam logic [11:0] ADDR_IRQ_ENABLE = 12'h034;
 
-    // Write-path holding state. AW and W are captured independently and are
-    // committed together when both pending bits are set. The registered copies
-    // also let the design accept the two channels in either order.
+    // 写通道的保持状态。AW 和 W 独立捕获，在两个 pending 位都有效时一起提交。
+    // 寄存后的副本也允许两个通道以任意先后顺序到达。
     logic        aw_pending;
     logic        w_pending;
     logic [11:0] awaddr_q;
@@ -95,13 +91,12 @@ module rv64_axil_regs #(
     logic [31:0] irq_clear_mask;
     logic [31:0] control_next;
     logic [31:0] read_data;
-    logic        unused_prot;   // AXI protection bits are intentionally ignored
+    logic        unused_prot;   // 有意忽略 AXI 保护位
 
     integer i;
 
-    // Apply a 32-bit write data value according to WSTRB. Keeping byte merging
-    // in one helper makes every writable register follow the same rule and
-    // prevents accidental partial-word corruption from the PS side.
+    // 根据 WSTRB 将 32 位写数据合并到旧值。所有可写寄存器都使用同一个合并函数，
+    // 避免 PS 侧字节写入时误改其他字节。
     function automatic logic [31:0] merge_strobes(
         input logic [31:0] old_value,
         input logic [31:0] new_value,
@@ -118,24 +113,22 @@ module rv64_axil_regs #(
         end
     endfunction
 
-    // AXIPROT is not used: the register block has no security/privilege state.
-    // XOR-reduction keeps the unused input from producing lint warnings.
+    // AXIPROT 不使用：该寄存器块没有安全/特权状态。
+    // 用异或归约消耗未用输入，避免 lint 警告。
     assign unused_prot = ^{s_axi_awprot, s_axi_arprot};
 
-    // Never accept a new address or data beat while a previous response is
-    // still pending. Once one channel has been captured, only the other channel
-    // remains ready until the write commits. This is the complete flow control
-    // for the one-outstanding write channel.
+    // 前一次响应尚未完成时，不再接收新的地址或数据节拍。一个通道被捕获后，
+    // 只有另一个通道继续保持 READY，直到写操作提交。这就是本模块单 outstanding
+    // 写通道的全部流控逻辑。
     assign s_axi_awready = !aw_pending && !s_axi_bvalid;
     assign s_axi_wready  = !w_pending  && !s_axi_bvalid;
     assign s_axi_bresp   = 2'b00;
-    // Read channel: ARREADY drops as soon as a read response is outstanding.
+    // 读通道：只要已有读响应未完成，ARREADY 立即拉低。
     assign s_axi_arready = !s_axi_rvalid;
     assign s_axi_rresp   = 2'b00;
 
-    // Core-side fields are level signals. START/HALT/RESET are written by PS
-    // software through CONTROL; the future RV64 wrapper consumes them. STATUS
-    // and PC travel in the opposite direction as read-only inputs.
+    // core 侧字段均为电平信号。START/HALT/RESET 由 PS 软件通过 CONTROL 写入，
+    // 供后续 RV64 封装使用；STATUS 和 PC 则以只读输入形式反向送回本模块。
     assign core_start_o = control_q[0];
     assign core_halt_o  = control_q[1];
     assign core_reset_o = control_q[2];
@@ -146,9 +139,8 @@ module rv64_axil_regs #(
     assign mailbox3_o   = mailbox_q[3];
     assign irq_o        = |(irq_status_q & irq_enable_q);
 
-    // Prepare the write data for CONTROL (only bits [2:0] are implemented) and
-    // compute the IRQ W1C mask. The clear mask is qualified with the actual write
-    // address; data for a different register must never clear interrupt bits.
+    // 计算 CONTROL 的写后值（只实现低 3 位），并生成 IRQ 的 W1C 清除掩码。
+    // 清除掩码必须同时匹配写地址；写其他寄存器时绝不能清除中断位。
     always_comb begin
         control_next = merge_strobes({29'b0, control_q}, wdata_q, wstrb_q);
 
@@ -161,9 +153,8 @@ module rv64_axil_regs #(
         end
     end
 
-    // Combinational read mux. The result is registered on the AR handshake so
-    // RDATA remains stable until the master asserts RREADY. Unimplemented
-    // offsets return zero instead of X.
+    // 组合读多路选择器。AR 握手时把结果锁存到 RDATA，使其在 RREADY 到来前保持稳定。
+    // 未实现偏移返回 0 而不是 X。
     always_comb begin
         read_data = 32'h0000_0000;
         case (s_axi_araddr)
@@ -183,12 +174,10 @@ module rv64_axil_regs #(
         endcase
     end
 
-    // Main sequential block. Asynchronous active-low reset is used so the PS
-    // can hold the register block in reset even before the PL clock is running.
+    // 主要时序逻辑。使用异步低有效复位，使 PS 在 PL 时钟尚未运行时也能保持本模块复位。
     always_ff @(posedge s_axi_aclk or negedge s_axi_aresetn) begin
         if (!s_axi_aresetn) begin
-            // Protocol state and all software-visible fields return to zero.
-            // The ID/VERSION constants are parameters and need no reset.
+            // 协议状态和所有软件可见字段复位为 0；ID/VERSION 是参数常量，无需复位。
             aw_pending    <= 1'b0;
             w_pending     <= 1'b0;
             awaddr_q      <= 12'h000;
@@ -205,10 +194,8 @@ module rv64_axil_regs #(
                 mailbox_q[i] <= 32'h0000_0000;
             end
         end else begin
-            // Independent AW/W channel capture: the channel that arrives first
-            // is held here until the other channel is accepted. READY is
-            // deasserted by the corresponding pending bit, so an input can
-            // never overwrite an already-captured address or data word.
+            // 独立捕获 AW/W 通道：先到达的通道会被保持，直到另一通道被接受。
+            // 对应的 READY 由 pending 位拉低，因此已捕获的地址或数据不会被覆盖。
             if (s_axi_awvalid && s_axi_awready) begin
                 aw_pending <= 1'b1;
                 awaddr_q   <= s_axi_awaddr;
@@ -219,11 +206,9 @@ module rv64_axil_regs #(
                 wstrb_q   <= s_axi_wstrb;
             end
 
-            // Commit the write only when both halves are present. RO addresses
-            // and unmapped offsets still complete with BVALID, but their data
-            // update is suppressed by the default branch. The pending flags are
-            // cleared together with the response generation to keep the next
-            // transaction independent from this one.
+            // 地址和数据都到齐后才提交写操作。对只读或未映射地址仍会返回 BVALID，
+            // 但 default 分支不会更新任何寄存器。提交时清除两个 pending 位并生成响应，
+            // 使下一笔事务不受上一笔影响。
             if (aw_pending && w_pending) begin
                 case (awaddr_q)
                     ADDR_CONTROL:    control_q    <= control_next[2:0];
@@ -244,16 +229,13 @@ module rv64_axil_regs #(
                 s_axi_bvalid <= 1'b0;
             end
 
-            // IRQ_STATUS update: hardware events are level-sensitive inputs from
-            // the core, while software clears individual bits by writing ones.
-            // If set and clear occur in the same cycle, set wins so a new event
-            // is never lost while acknowledging an older one.
+            // 更新 IRQ_STATUS：硬件事件是来自软核的电平输入，软件通过写 1 清除指定位。
+            // 若同一周期既有置位又有清除，则置位优先，避免确认旧事件时丢失新事件。
             irq_status_q <= (irq_status_q & ~irq_clear_mask) | irq_set_i;
 
-            // Read channel: sample read_data at the AR handshake and hold
-            // RDATA/RVALID stable until RREADY. Clearing RVALID and accepting a
-            // new AR in the same cycle is intentionally not supported (ARREADY
-            // is low while RVALID is high), which avoids a second outstanding read.
+            // 读通道：在 AR 握手时采样 read_data，并保持 RDATA/RVALID 直到 RREADY。
+            // 故意不支持在同一周期清除 RVALID 并接收新 AR（RVALID 为高时 ARREADY 为低），
+            // 从而避免出现第二个未完成读操作。
             if (s_axi_arvalid && s_axi_arready) begin
                 s_axi_rdata  <= read_data;
                 s_axi_rvalid <= 1'b1;

@@ -1,15 +1,15 @@
-# Create a Vivado 2020.2 project for the 8X-2CG dual-RV64 development board.
-# Usage: vivado -mode batch -source scripts/vivado/create_project.tcl
+# 为 8X-2CG 双 RV64 开发板创建 Vivado 2020.2 工程。
+# 用法（在仓库根目录）：vivado -mode batch -source scripts/vivado/create_project.tcl
 #
-# Generated project: build/vivado/riscv_2cg/riscv_2cg.xpr
-# Generated IP repo: build/vivado/ip_repo
+# 生成的工程：build/vivado/riscv_2cg/riscv_2cg.xpr
+# 生成的 IP 仓库：build/vivado/ip_repo
 #
-# V1 hardware in this project:
-#   - XCZU2CG-1SFVC784E, C package: 2GB 64-bit DDR4, QSPI + eMMC
-#   - PS Cortex-A53 Linux host with M_AXI_GP0 enabled
-#   - AXI Interconnect -> two AXI4-Lite control windows at 0xA000_0000 / 0xA000_1000
-# The RV64 cores themselves are not connected yet; their AXI-Lite register
-# blocks are present as placeholders for the future core wrappers.
+# 本工程当前的 V1 硬件：
+#   - XCZU2CG-1SFVC784E，C 套餐：2GB 64 位 DDR4，QSPI + eMMC
+#   - PS Cortex-A53 运行 Linux，M_AXI_GP0 使能
+#   - AXI Interconnect -> 两个 AXI4-Lite 控制窗口：0xA000_0000 / 0xA000_1000
+# RV64 软核本体尚未接入；两个 AXI4-Lite 寄存器块先作为控制窗口占位，
+# 以后把软核封装接进来即可。
 
 set script_dir  [file dirname [file normalize [info script]]]
 set repo_root   [file normalize [file join $script_dir .. ..]]
@@ -29,8 +29,8 @@ proc fail {message} {
 if {![file exists $rtl_file]} { fail "missing RTL file $rtl_file" }
 if {![file exists $preset_file]} { fail "missing Milianke PS preset $preset_file" }
 
-# Remove only generated build outputs under build/vivado. No source, constraint
-# or vendor preset is touched, so the script can be rerun after changing RTL.
+# 只清理 build/vivado 下由本脚本生成的产物，不修改任何源码、约束或厂商预设，
+# 因此修改 RTL 后可以重复运行本脚本。
 file delete -force $project_dir
 file delete -force $ip_repo
 file delete -force [file join $build_root _ip_pkg_project]
@@ -38,10 +38,9 @@ file mkdir $build_root
 file mkdir $ip_repo
 
 # ---------------------------------------------------------------------------
-# 1. Package the AXI4-Lite register block as a Vivado IP.
-#    Packaging is what turns the plain SV port names into an IP-XACT AXI4-Lite
-#    interface (s_axi) plus a 4KB address block. Without it IP Integrator cannot
-#    assign the block into the PS address map.
+# 1. 把 AXI4-Lite 寄存器块封装为 Vivado 自定义 IP。
+#    封装会把普通 SV 端口名识别成 IP-XACT AXI4-Lite 接口（s_axi）和 4KB 地址块；
+#    没有这一步，IP Integrator 无法把该模块加入 PS 地址映射。
 # ---------------------------------------------------------------------------
 create_project -force _ip_pkg_project [file join $build_root _ip_pkg_project] -part $part
 add_files -norecurse $rtl_file
@@ -57,29 +56,28 @@ ipx::save_core $core
 close_project
 
 # ---------------------------------------------------------------------------
-# 2. Create the main project and enable the custom IP repository
+# 2. 创建主工程并加载刚生成的自定义 IP 仓库
 # ---------------------------------------------------------------------------
 create_project -force $project_name $project_dir -part $part
 set_property ip_repo_paths [list $ip_repo] [current_project]
 update_ip_catalog -rebuild
 
 # ---------------------------------------------------------------------------
-# 3. Build the block design: PS + AXI interconnect + two AXI-Lite windows
+# 3. 构建 Block Design：PS + AXI 互连 + 两个 AXI4-Lite 窗口
 # ---------------------------------------------------------------------------
 create_bd_design system
 source $preset_file
 
 set ps [create_bd_cell -type ip -vlnv xilinx.com:ip:zynq_ultra_ps_e:3.3 zynq_ultra_ps_e_0]
-# The vendor preset describes the 8X-2CG board family (its original DDR setting
-# is 32-bit/1GB). The overrides below adapt it to the user's C package and to the
-# PS-to-PL control path required by this project. Keep these overrides in one block so the
-# board-specific assumptions are easy to audit in the Vivado Tcl console.
+# 米联客预设描述 8X-2CG 板卡系列，其原始 DDR 设置是 32 位/1GB。
+# 下面的覆盖参数把 PS 适配到用户实际的 C 套餐，并建立本项目所需的 PS->PL 控制通路。
+# 把这些覆盖集中在同一处，方便在 Vivado Tcl 控制台审计板级假设。
 set ps_cfg [apply_preset $ps]
 set_property -dict $ps_cfg $ps
 
-# C-package overrides and the PS->PL control path used by this project.
-# bus width and RAM size are C-package values (2GB, 64-bit DDR4).
-# GP0 is constrained to 32-bit because the AXI4-Lite register path is 32-bit.
+# C 套餐覆盖参数及本工程使用的 PS->PL 控制通路：
+# 总线宽度和内存容量采用 C 套餐值（2GB、64 位 DDR4）；
+# GP0 限定为 32 位，因为后续 AXI4-Lite 寄存器通路是 32 位。
 set_property -dict [list \
     CONFIG.PSU__DDRC__BUS_WIDTH {64 Bit} \
     CONFIG.PSU_DDR_RAM_HIGHADDR {0x7FFFFFFF} \
@@ -106,18 +104,17 @@ set_property -dict [list CONFIG.CONST_WIDTH {1} CONFIG.CONST_VAL {0}] $zero1
 set one1 [create_bd_cell -type ip -vlnv xilinx.com:ip:xlconstant:1.1 one1]
 set_property -dict [list CONFIG.CONST_WIDTH {1} CONFIG.CONST_VAL {1}] $one1
 
-# Synchronize the PS active-low reset into the 100 MHz PL AXI clock domain.
-# PS pl_resetn0 is an asynchronous reset relative to the PL clock; driving AXI
-# reset pins directly would trigger BD critical warnings and poor recovery timing.
-# proc_sys_reset gives a clock-synchronous peripheral reset for all AXI blocks.
+# 把 PS 的低有效复位同步到 100MHz PL AXI 时钟域。
+# PS 的 pl_resetn0 相对 PL 时钟是异步复位；直接驱动 AXI 复位引脚会触发 BD
+# 严重警告并影响恢复时序。proc_sys_reset 为所有 AXI 模块产生与时钟同步的外设复位。
 set rst [create_bd_cell -type ip -vlnv xilinx.com:ip:proc_sys_reset:5.0 proc_sys_reset_0]
 
-# AXI master path: PS GP0 (maps to M_AXI_HPM0_FPD in this IP) -> interconnect -> two slaves.
+# AXI 主通路：PS GP0（在本 IP 中映射为 M_AXI_HPM0_FPD）-> AXI Interconnect -> 两个从设备。
 connect_bd_intf_net [get_bd_intf_pins zynq_ultra_ps_e_0/M_AXI_HPM0_FPD] [get_bd_intf_pins axi_ic/S00_AXI]
 connect_bd_intf_net [get_bd_intf_pins axi_ic/M00_AXI] [get_bd_intf_pins rv64_axil_0/s_axi]
 connect_bd_intf_net [get_bd_intf_pins axi_ic/M01_AXI] [get_bd_intf_pins rv64_axil_1/s_axi]
 
-# One 100 MHz PL clock and one active-low reset from the PS.
+# PS 输出的一路 100MHz PL 时钟和一路低有效复位。
 connect_bd_net [get_bd_pins zynq_ultra_ps_e_0/pl_clk0] \
     [get_bd_pins zynq_ultra_ps_e_0/maxihpm0_fpd_aclk] \
     [get_bd_pins proc_sys_reset_0/slowest_sync_clk] \
@@ -133,16 +130,16 @@ connect_bd_net [get_bd_pins proc_sys_reset_0/peripheral_aresetn] \
     [get_bd_pins axi_ic/M00_ARESETN] [get_bd_pins axi_ic/M01_ARESETN] \
     [get_bd_pins rv64_axil_0/s_axi_aresetn] [get_bd_pins rv64_axil_1/s_axi_aresetn]
 
-# Until the RV64 cores are connected, tie core status, PC and IRQ event inputs low.
+# 接入真正 RV64 软核之前，先把 core 状态、PC 和 IRQ 事件输入接 0。
 connect_bd_net [get_bd_pins zero32/dout] \
     [get_bd_pins rv64_axil_0/core_pc_i] [get_bd_pins rv64_axil_0/core_status_i] \
     [get_bd_pins rv64_axil_0/irq_set_i] \
     [get_bd_pins rv64_axil_1/core_pc_i] [get_bd_pins rv64_axil_1/core_status_i] \
     [get_bd_pins rv64_axil_1/irq_set_i]
 
-# Control windows for the two future RV64 cores. The PS HPM0_FPD aperture is
-# 0xA000_0000..0xAFFF_FFFF on this setup; assigning at 0x4000_0000 is rejected by
-# the PS address-space apertures. Each window is one 4KB AXI4-Lite register page.
+# 两个未来 RV64 软核的控制窗口。PS HPM0_FPD 在当前配置中的可用地址空间是
+# 0xA000_0000..0xAFFF_FFFF；如果把窗口放在 0x4000_0000，PS 地址空间会拒绝。
+# 每个窗口占用一个 4KB AXI4-Lite 寄存器页。
 assign_bd_address -target_address_space [get_bd_addr_spaces zynq_ultra_ps_e_0/Data] \
     [get_bd_addr_segs rv64_axil_0/s_axi/reg0] -offset 0xA0000000 -range 0x00001000
 assign_bd_address -target_address_space [get_bd_addr_spaces zynq_ultra_ps_e_0/Data] \
@@ -152,10 +149,8 @@ validate_bd_design
 save_bd_design
 
 # ---------------------------------------------------------------------------
-# 4. Generate the HDL wrapper and output products. The wrapper is produced under
-#    the .gen directory by make_wrapper; generate_target expands all PS/AXI/IP
-#    output products needed by simulation and implementation.
-# ---------------------------------------------------------------------------
+# 4. 生成 HDL wrapper 和输出产物。wrapper 由 make_wrapper 写在 .gen 目录下；
+#    generate_target 会展开仿真和实现所需的 PS/AXI/IP 全部输出产物。
 # ---------------------------------------------------------------------------
 make_wrapper -files [get_files system.bd] -top
 set wrapper_file [file join $project_dir "${project_name}.gen" sources_1 bd system hdl system_wrapper.v]

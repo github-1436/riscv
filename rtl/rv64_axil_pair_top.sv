@@ -1,20 +1,18 @@
 `timescale 1ns/1ps
 
-// Synthesis and integration example for two per-core AXI4-Lite register blocks.
-// Each "sN_axi_*" port is an AXI4-Lite slave window for one RV64 core.
-// Core-side inputs/outputs are exposed so the future RV64 core wrappers can be
-// connected without changing the AXI4-Lite register semantics.
+// 两个单核 AXI4-Lite 寄存器模块的综合/集成例化示例。
+// 每组 "sN_axi_*" 端口都是对应 RV64 核的 AXI4-Lite 从窗口。
+// 各核的 core 侧输入/输出都已引出，后续接入真正的 RV64 封装时不需要改变
+// AXI4-Lite 寄存器的端口语义。
 //
-// This is a textual-instantiation wrapper for RTL elaboration/synthesis checks.
-// The main PS project uses the same register block as a packaged IP and connects
-// the two instances through AXI Interconnect instead of these top-level ports.
-// The CORE_ID parameters are deliberately different so software can tell the
-// two register banks apart when bringing up two cores.
+// 这是用于 RTL elaboration/综合检查的文本例化顶层。主 PS 工程把同一个寄存器
+// 模块封装成 IP，并通过 AXI Interconnect 连接两个实例，而不是使用这些顶层端口。
+// 两个实例的 CORE_ID 故意设为不同值，软件在双核调试时可以用它区分寄存器组。
 module rv64_axil_pair_top (
     input  logic        clk,
     input  logic        resetn,
 
-    // AXI4-Lite slave window 0 (future RV64 #0 control)
+    // AXI4-Lite 从窗口 0（后续 RV64 #0 控制口）
     input  logic [11:0] s0_axi_awaddr,
     input  logic [2:0]  s0_axi_awprot,
     input  logic        s0_axi_awvalid,
@@ -35,7 +33,7 @@ module rv64_axil_pair_top (
     output logic        s0_axi_rvalid,
     input  logic        s0_axi_rready,
 
-    // Core-side 0
+    // core 侧端口 0
     input  logic [31:0] core0_pc_i,
     input  logic [31:0] core0_status_i,
     input  logic [31:0] core0_irq_set_i,
@@ -49,7 +47,7 @@ module rv64_axil_pair_top (
     output logic [31:0] core0_mailbox3_o,
     output logic        core0_irq_o,
 
-    // AXI4-Lite slave window 1 (future RV64 #1 control)
+    // AXI4-Lite 从窗口 1（后续 RV64 #1 控制口）
     input  logic [11:0] s1_axi_awaddr,
     input  logic [2:0]  s1_axi_awprot,
     input  logic        s1_axi_awvalid,
@@ -70,7 +68,7 @@ module rv64_axil_pair_top (
     output logic        s1_axi_rvalid,
     input  logic        s1_axi_rready,
 
-    // Core-side 1
+    // core 侧端口 1
     input  logic [31:0] core1_pc_i,
     input  logic [31:0] core1_status_i,
     input  logic [31:0] core1_irq_set_i,
@@ -85,8 +83,8 @@ module rv64_axil_pair_top (
     output logic        core1_irq_o
 );
 
-    // Core 0 register window. Only the START/HALT/RESET bits, mailbox values,
-    // and IRQ outputs cross into this future soft-core wrapper.
+    // RV64 #0 的寄存器窗口。写入的 START/HALT/RESET 位、邮箱值和 IRQ 输出
+    // 将送入后续的软核封装。
     rv64_axil_regs #(
         .CORE_ID (32'h5256_3634),
         .VERSION (32'h0001_0000)
@@ -126,8 +124,8 @@ module rv64_axil_pair_top (
         .irq_o         (core0_irq_o)
     );
 
-    // Core 1 register window. It uses its own AXI4-Lite slave ports and core-
-    // side signals; there is no shared state with core 0 in this block.
+    // RV64 #1 的寄存器窗口。它使用独立的 AXI4-Lite 从端口和 core 侧信号，
+    // 与 RV64 #0 在本模块内不共享任何状态。
     rv64_axil_regs #(
         .CORE_ID (32'h5256_3635),
         .VERSION (32'h0001_0000)

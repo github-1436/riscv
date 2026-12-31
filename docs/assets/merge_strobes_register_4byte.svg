@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="720" viewBox="0 0 1500 720">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#314b66"/>
+    </marker>
+    <marker id="arrowGold" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#b45309"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="1500" height="720" fill="#f4f7fb"/>
+  <text x="40" y="44" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="28" font-weight="700" fill="#143452">32 位寄存器：四个字节切片并行</text>
+  <text x="40" y="74" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="17" fill="#4d6680">merge_strobes 对每个字节独立二选一；四行共用 LD、ACLK 和异步复位，wstrb_q[i] 各自控制本行</text>
+  <rect x="25" y="95" width="1450" height="600" rx="16" fill="#ffffff" stroke="#c9d6e5" stroke-width="2"/>
+    <rect x="50" y="120" width="1400" height="105" rx="10" fill="#f8fbff" stroke="#aebfd3" stroke-width="1.5"/>
+  <text x="70" y="188" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="17" font-weight="700" fill="#18457a">Byte 0：bits [7:0]</text>
+  <text x="225" y="156" font-family="Consolas, monospace" font-size="15" font-weight="700" fill="#1f3d5c">wdata_q[7:0]</text>
+  <text x="225" y="200" font-family="Consolas, monospace" font-size="15" font-weight="700" fill="#9a4c07">Q[7:0] 旧值</text>
+  <line x1="370" y1="150" x2="500" y2="162" stroke="#344e6b" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <line x1="370" y1="195" x2="500" y2="186" stroke="#b45309" stroke-width="2.5" stroke-dasharray="7 4" marker-end="url(#arrowGold)"/>
+  <rect x="500" y="148" width="150" height="85" rx="8" fill="#e8f2fc" stroke="#2f5f96" stroke-width="2"/>
+  <text x="575" y="175" text-anchor="middle" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="17" font-weight="700" fill="#18457a">MUX2</text>
+  <text x="575" y="195" text-anchor="middle" font-family="Consolas, monospace" font-size="11" fill="#476581">0:Q 1:WD</text>
+  <text x="575" y="213" text-anchor="middle" font-family="Consolas, monospace" font-size="11" font-weight="700" fill="#2f5f96">S: wstrb_q[0]</text>
+  <line x1="650" y1="190" x2="780" y2="190" stroke="#344e6b" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <rect x="780" y="145" width="235" height="90" rx="8" fill="#eaf7f3" stroke="#187a6d" stroke-width="2"/>
+  <text x="897" y="178" text-anchor="middle" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="17" font-weight="700" fill="#0f5f55">8×DFF with CE</text>
+  <text x="897" y="199" text-anchor="middle" font-family="Consolas, monospace" font-size="12" fill="#3f6d65">D→Q</text>
+  <text x="897" y="218" text-anchor="middle" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="11" fill="#4e7e77">共用 LD / s_axi_aclk / s_axi_aresetn</text>
+  <line x1="1015" y1="190" x2="1110" y2="190" stroke="#344e6b" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <text x="1120" y="195" font-family="Consolas, monospace" font-size="14" font-weight="700" fill="#1f3d5c">Q[7:0] → boot_addr_q[7:0]</text>
+  <rect x="50" y="245" width="1400" height="105" rx="10" fill="#f8fbff" stroke="#aebfd3" stroke-width="1.5"/>
+  <text x="70" y="313" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="17" font-weight="700" fill="#18457a">Byte 1：bits [15:8]</text>
+  <text x="225" y="281" font-family="Consolas, monospace" font-size="15" font-weight="700" fill="#1f3d5c">wdata_q[15:8]</text>
+  <text x="225" y="325" font-family="Consolas, monospace" font-size="15" font-weight="700" fill="#9a4c07">Q[15:8] 旧值</text>
+  <line x1="370" y1="275" x2="500" y2="287" stroke="#344e6b" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <line x1="370" y1="320" x2="500" y2="311" stroke="#b45309" stroke-width="2.5" stroke-dasharray="7 4" marker-end="url(#arrowGold)"/>
+  <rect x="500" y="273" width="150" height="85" rx="8" fill="#e8f2fc" stroke="#2f5f96" stroke-width="2"/>
+  <text x="575" y="300" text-anchor="middle" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="17" font-weight="700" fill="#18457a">MUX2</text>
+  <text x="575" y="320" text-anchor="middle" font-family="Consolas, monospace" font-size="11" fill="#476581">0:Q 1:WD</text>
+  <text x="575" y="338" text-anchor="middle" font-family="Consolas, monospace" font-size="11" font-weight="700" fill="#2f5f96">S: wstrb_q[1]</text>
+  <line x1="650" y1="315" x2="780" y2="315" stroke="#344e6b" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <rect x="780" y="270" width="235" height="90" rx="8" fill="#eaf7f3" stroke="#187a6d" stroke-width="2"/>
+  <text x="897" y="303" text-anchor="middle" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="17" font-weight="700" fill="#0f5f55">8×DFF with CE</text>
+  <text x="897" y="324" text-anchor="middle" font-family="Consolas, monospace" font-size="12" fill="#3f6d65">D→Q</text>
+  <text x="897" y="343" text-anchor="middle" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="11" fill="#4e7e77">共用 LD / s_axi_aclk / s_axi_aresetn</text>
+  <line x1="1015" y1="315" x2="1110" y2="315" stroke="#344e6b" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <text x="1120" y="320" font-family="Consolas, monospace" font-size="14" font-weight="700" fill="#1f3d5c">Q[15:8] → boot_addr_q[15:8]</text>
+  <rect x="50" y="370" width="1400" height="105" rx="10" fill="#f8fbff" stroke="#aebfd3" stroke-width="1.5"/>
+  <text x="70" y="438" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="17" font-weight="700" fill="#18457a">Byte 2：bits [23:16]</text>
+  <text x="225" y="406" font-family="Consolas, monospace" font-size="15" font-weight="700" fill="#1f3d5c">wdata_q[23:16]</text>
+  <text x="225" y="450" font-family="Consolas, monospace" font-size="15" font-weight="700" fill="#9a4c07">Q[23:16] 旧值</text>
+  <line x1="370" y1="400" x2="500" y2="412" stroke="#344e6b" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <line x1="370" y1="445" x2="500" y2="436" stroke="#b45309" stroke-width="2.5" stroke-dasharray="7 4" marker-end="url(#arrowGold)"/>
+  <rect x="500" y="398" width="150" height="85" rx="8" fill="#e8f2fc" stroke="#2f5f96" stroke-width="2"/>
+  <text x="575" y="425" text-anchor="middle" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="17" font-weight="700" fill="#18457a">MUX2</text>
+  <text x="575" y="445" text-anchor="middle" font-family="Consolas, monospace" font-size="11" fill="#476581">0:Q 1:WD</text>
+  <text x="575" y="463" text-anchor="middle" font-family="Consolas, monospace" font-size="11" font-weight="700" fill="#2f5f96">S: wstrb_q[2]</text>
+  <line x1="650" y1="440" x2="780" y2="440" stroke="#344e6b" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <rect x="780" y="395" width="235" height="90" rx="8" fill="#eaf7f3" stroke="#187a6d" stroke-width="2"/>
+  <text x="897" y="428" text-anchor="middle" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="17" font-weight="700" fill="#0f5f55">8×DFF with CE</text>
+  <text x="897" y="449" text-anchor="middle" font-family="Consolas, monospace" font-size="12" fill="#3f6d65">D→Q</text>
+  <text x="897" y="468" text-anchor="middle" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="11" fill="#4e7e77">共用 LD / s_axi_aclk / s_axi_aresetn</text>
+  <line x1="1015" y1="440" x2="1110" y2="440" stroke="#344e6b" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <text x="1120" y="445" font-family="Consolas, monospace" font-size="14" font-weight="700" fill="#1f3d5c">Q[23:16] → boot_addr_q[23:16]</text>
+  <rect x="50" y="495" width="1400" height="105" rx="10" fill="#f8fbff" stroke="#aebfd3" stroke-width="1.5"/>
+  <text x="70" y="563" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="17" font-weight="700" fill="#18457a">Byte 3：bits [31:24]</text>
+  <text x="225" y="531" font-family="Consolas, monospace" font-size="15" font-weight="700" fill="#1f3d5c">wdata_q[31:24]</text>
+  <text x="225" y="575" font-family="Consolas, monospace" font-size="15" font-weight="700" fill="#9a4c07">Q[31:24] 旧值</text>
+  <line x1="370" y1="525" x2="500" y2="537" stroke="#344e6b" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <line x1="370" y1="570" x2="500" y2="561" stroke="#b45309" stroke-width="2.5" stroke-dasharray="7 4" marker-end="url(#arrowGold)"/>
+  <rect x="500" y="523" width="150" height="85" rx="8" fill="#e8f2fc" stroke="#2f5f96" stroke-width="2"/>
+  <text x="575" y="550" text-anchor="middle" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="17" font-weight="700" fill="#18457a">MUX2</text>
+  <text x="575" y="570" text-anchor="middle" font-family="Consolas, monospace" font-size="11" fill="#476581">0:Q 1:WD</text>
+  <text x="575" y="588" text-anchor="middle" font-family="Consolas, monospace" font-size="11" font-weight="700" fill="#2f5f96">S: wstrb_q[3]</text>
+  <line x1="650" y1="565" x2="780" y2="565" stroke="#344e6b" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <rect x="780" y="520" width="235" height="90" rx="8" fill="#eaf7f3" stroke="#187a6d" stroke-width="2"/>
+  <text x="897" y="553" text-anchor="middle" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="17" font-weight="700" fill="#0f5f55">8×DFF with CE</text>
+  <text x="897" y="574" text-anchor="middle" font-family="Consolas, monospace" font-size="12" fill="#3f6d65">D→Q</text>
+  <text x="897" y="593" text-anchor="middle" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="11" fill="#4e7e77">共用 LD / s_axi_aclk / s_axi_aresetn</text>
+  <line x1="1015" y1="565" x2="1110" y2="565" stroke="#344e6b" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <text x="1120" y="570" font-family="Consolas, monospace" font-size="14" font-weight="700" fill="#1f3d5c">Q[31:24] → boot_addr_q[31:24]</text>
+  <text x="55" y="650" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="15" fill="#425a73">LD = aw_pending &amp;&amp; w_pending &amp;&amp; (awaddr_q == ADDR_BOOT_ADDR)；LD=1 时四个切片的 32 个 DFF 在 ACLK 上升沿同时采样。</text>
+  <text x="55" y="678" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="14" fill="#6a7f95">每个字节：wstrb_q[i]=1 时 MUX 选新字节，wstrb_q[i]=0 时选 Q 反馈的旧字节；整体推断为带时钟使能的 DFF（CE），不会生成门控时钟。</text>
+</svg>

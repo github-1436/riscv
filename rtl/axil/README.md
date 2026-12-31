@@ -123,7 +123,22 @@ core 侧信号方向（不是 AXI 主从关系）：
 | T3 | `BREADY=1` 时完成 B 握手，下一沿清 `BVALID` |
 | T0（读） | AR 握手，锁存读数据，置 `RVALID=1` |
 | T1（读） | `RREADY=1` 时完成 R 握手，下一沿清 `RVALID` |
-### 2.6 实现约束
+
+### 2.6 写寄存器电路图
+
+`merge_strobes` 是纯组合逻辑，对每个字节做一个 MUX2；真正的寄存器写发生在 `always_ff @(posedge s_axi_aclk or negedge s_axi_aresetn)` 中。以 `BOOT_ADDR` 为例，单字节触发器切片如下：
+
+![merge_strobes 单字节触发器切片](../../docs/assets/merge_strobes_register_slice.png)
+
+图中 `LD` 是概念上的加载使能：`LD = aw_pending && w_pending && (awaddr_q == ADDR_BOOT_ADDR)`。RTL 中它由 `if (aw_pending && w_pending)` 和地址 `case` 分支表达，不是单独引出的端口。`LD=1` 时，该字节切片在 `s_axi_aclk` 上升沿采样 `merged[7:0]`；`LD=0` 时保持。`wstrb_q[0]=0` 时，MUX 选回 Q 反馈的旧值；`wstrb_q[0]=1` 时选 `wdata_q[7:0]`。这种同步加载使能加数据选择通常会被综合器推断为带 CE 的 DFF，而不是门控时钟；`s_axi_aresetn` 为异步低有效复位。
+
+32 位寄存器由四个独立的字节切片并行组成，共用同一个加载使能、时钟和异步复位：
+
+![merge_strobes 四字节并行结构](../../docs/assets/merge_strobes_register_4byte.png)
+
+四个字节切片分别由 `wstrb_q[0..3]` 选择是否使用 `wdata_q` 对应字节。所有使用 `merge_strobes` 的可写寄存器在写提交拍执行同一套结构；`CONTROL` 只使用合并结果低 3 位，`IRQ_STATUS` 的 W1C 清除掩码也由 `wstrb_q` 按字节门控。
+
+### 2.7 实现约束
 
 - 使用异步低有效复位；复位时协议状态和软件可见寄存器都清零。
 - 使用 SystemVerilog 可综合子集，Vivado 2020.2 综合/仿真已验证。
@@ -156,6 +171,7 @@ core 侧信号方向（不是 AXI 主从关系）：
 ### 3.3 时序特性
 
 `rv64_axil_pair_top` 本身**没有触发器、状态机或附加时序逻辑**，只是把两个子模块按端口连线。两个实例共享 `clk` 和 `resetn`，但各自维护独立的 AXI pending/valid 状态和寄存器，因此一个窗口的读写不会改变另一个窗口的状态。除子模块内部时序外，该顶层不引入额外时钟周期延迟；系统集成时需要在 Block Design 中为每个 AXI4-Lite 窗口连接正确的时钟和同步复位。
+
 ## 4. 当前系统集成关系
 
 PS 工程中的 AXI4-Lite 控制窗口：

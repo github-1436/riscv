@@ -18,7 +18,8 @@ riscv/
 │   ├── VIVADO.md                  # Vivado 2020.2 工程生成与当前工程说明
 │   ├── MODULE_VERIFICATION.md      # 模块级验证范围、测试与结果
 │   ├── LINUX_PL_TEST.md           # PS Linux 访问/验证 PL 的步骤
-│   └── 3-2-03_米联客2022版AXI4总线专题.pdf  # 米联客 AXI4 总线参考资料
+│   ├── 3-2-03_米联客2022版AXI4总线专题.pdf  # 米联客 AXI4 总线参考资料
+│   └── assets/                    # 电路图 SVG 源文件与 PNG 预览
 ├── 项目需求/
 │   └── 需求文档.md                 # V1 项目需求基线
 ├── rtl/
@@ -151,6 +152,7 @@ riscv/
 - [项目需求文档](项目需求/需求文档.md)：V1 目标、C 套餐硬件资源、AXI4-Lite 寄存器定义、双核架构、存储与缓存策略、验收标准、风险与待确认项。
 - [RTL 工程结构](rtl/README.md)：RTL 按功能域分层的结构、规划目录和系统级关系。
 - [AXI4-Lite 模块说明](rtl/axil/README.md)：每个 AXI4-Lite 模块的功能、寄存器、端口方向和时序逻辑。
+- [AXI4-Lite 写寄存器电路图](rtl/axil/README.md#26-写寄存器电路图)：`merge_strobes` 的单字节触发器切片和四字节并行结构。
 - [AGENTS.md](AGENTS.md)：DSH 工作区指令，记录已定约束、编码规范、下一步和禁止事项。
 - [docs/HANDOFF.md](docs/HANDOFF.md)：当前进度、架构、风险和跨设备接续方法。
 - [docs/VIVADO.md](docs/VIVADO.md)：Vivado 2020.2 工程生成方法、当前工程内容和已知告警。

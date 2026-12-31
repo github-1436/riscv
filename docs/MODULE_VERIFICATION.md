@@ -2,20 +2,27 @@
 
 ## 1. 验证对象与边界
 
-验证对象是单个 `rv64_axil_regs` 寄存器模块（[rtl/axil/rv64_axil_regs.sv](../rtl/axil/rv64_axil_regs.sv)）。当前目标是验证 AXI4-Lite 从接口、寄存器读写、core 侧控制/状态/过渡性 per-core 邮箱/IRQ 信号，不是验证 RV64 软核算法，也不是板级验证。
+本文档覆盖当前两个模块级 DUT：
+
+- `rv64_axil_regs`（[rtl/axil/rv64_axil_regs.sv](../rtl/axil/rv64_axil_regs.sv)）：AXI4-Lite 从接口、寄存器读写、core 侧控制/状态/过渡性 per-core 邮箱/IRQ 信号。
+- `rv64_shared_mailbox`（[rtl/memory/rv64_shared_mailbox.sv](../rtl/memory/rv64_shared_mailbox.sv)）：共享 mailbox 的 PS 侧 4KB AXI4-Lite 内存窗口。
+
+这不是 RV64 软核算法验证，也不是板级验证。
 
 当前验证使用 Vivado 2020.2 的 xsim，包含两部分：
 
 - `sim/tb_rv64_axil_regs.sv`：定向自检测试。
 - `sim/tb_rv64_axil_regs_stress.sv`：随机压力测试 + AXI4-Lite 协议监视器。
+- `sim/tb_rv64_shared_mailbox.sv`：共享 mailbox PS 侧 AXI4-Lite 定向+随机测试。
 
 尚未完成的验证：
 
 - RV64 软核本体的功能验证（软核尚未选定/接入）。
+- 共享 mailbox 的 RV64 访问端口、端口仲裁和 doorbell/IRQ 验证（接口后续实现）。
 - 综合后门级仿真或带 SDF 的时序仿真。
 - 形式验证、完整覆盖率收集和上板实测。
 
-> 目标架构中 per-core `MAILBOX[0..3]` 会由四 CPU 共享 mailbox 替代并移除；当前 RTL 和测试仍是迁移前版本。共享 mailbox 实现后，需要删除本节中的 per-core 邮箱用例，并为共享 mailbox 建立独立验证。
+> 目标架构中 per-core `MAILBOX[0..3]` 会由四 CPU 共享 mailbox 替代并移除；当前 `rv64_axil_regs` 的 RTL 和测试仍是迁移前版本。共享 mailbox 的 PS 侧 RTL 已实现并在第 5 节验证；RV64 访问端口、仲裁和队列硬件约束仍待实现。
 
 ## 2. 定向测试
 
@@ -91,13 +98,49 @@ Set-Location $d
 & "$vivadoBin\xvlog.bat" --sv ..\..\..\rtl\axil\rv64_axil_regs.sv ..\..\..\sim\tb_rv64_axil_regs_stress.sv
 & "$vivadoBin\xelab.bat" tb_rv64_axil_regs_stress -s tb_axil_stress_sim
 & "$vivadoBin\xsim.bat" tb_axil_stress_sim -R
+
+# 共享 mailbox PS 侧 AXI4-Lite 测试
+$d = 'C:\Users\lenovo\Documents\riscv\build\xsim\shared_mailbox'
+New-Item -ItemType Directory -Force $d | Out-Null
+Set-Location $d
+& "$vivadoBin\xvlog.bat" --sv ..\..\..\rtl\memory\rv64_shared_mailbox.sv ..\..\..\sim\tb_rv64_shared_mailbox.sv
+& "$vivadoBin\xelab.bat" tb_rv64_shared_mailbox -s tb_shared_mailbox_sim
+& "$vivadoBin\xsim.bat" tb_shared_mailbox_sim -R
 ```
 
-预期分别输出 `AXIL_REGS_TEST_PASS` 和 `AXIL_REGS_STRESS_PASS`。
+预期分别输出 `AXIL_REGS_TEST_PASS`、`AXIL_REGS_STRESS_PASS` 和 `SHARED_MAILBOX_PASS`。
 
-## 5. 后续验证项
+## 5. 共享 mailbox PS 侧验证
+
+测试平台：[sim/tb_rv64_shared_mailbox.sv](../sim/tb_rv64_shared_mailbox.sv)
+
+Vivado 2020.2 xsim 实际结果：
+
+```text
+SHARED_MAILBOX_COVERAGE writes=536 reads=519 address_slots=16
+SHARED_MAILBOX_PASS
+```
+
+覆盖内容：
+
+- 4KB 窗口整字读写、WSTRB 字节写、零选通写；
+- 0x3FC、0xFFC 等边界地址；
+- AW/W 独立延迟、B/R 反压、BRESP/RRESP 恒 OKAY；
+- 512 轮随机写读，16 个地址槽；
+- AXI4-Lite 协议监视器。
+
+单模块独立综合（Vivado 2020.2、`xczu2cg-sfvc784-1-e`、out-of-context）：
+
+```text
+1 × RAMB36E2 (1024 × 32 bit)
+约 9 LUT、50 FF
+```
+
+当前边界：只实现 PS 侧 AXI4-Lite 窗口；RV64 访问端口、端口仲裁、doorbell/IRQ 和队列调度尚未实现。队列 head/tail、8B 消息头、深度 4 和最大 64B payload 由软件协议维护，本测试只验证底层内存窗口。
+
+## 6. 后续验证项
 
 1. RV64 软核接入后，把 core 侧状态/PC/中断行为加入模块/子系统验证。
-2. 为四 CPU 共享 mailbox（4 个逻辑参与者、AXI4-Lite 4KB 窗口、12 条有向队列、每队列深度 4、8B 消息头 + 最大 64B payload）建立独立测试平台，覆盖 PS 逻辑通道、两个 RV64 端口、满/空/队列回绕和并发访问，并进行随机压力测试。
-3. 生成 bitstream/XSA 后按 [LINUX_PL_TEST.md](LINUX_PL_TEST.md) 做 PS Linux 访问验证。
+2. 共享 mailbox 的 RV64 访问端口/仲裁和 doorbell 实现后，扩展测试平台覆盖两个 RV64 端口、PS/BRAM 仲裁、满/空/队列回绕、并发访问和 A53-A53 可选路径。
+3. 使用已生成的 bitstream/XSA 按 [LINUX_PL_TEST.md](LINUX_PL_TEST.md) 做 PS Linux 访问验证。
 4. 在需要时增加门级仿真、完整覆盖率和形式验证。

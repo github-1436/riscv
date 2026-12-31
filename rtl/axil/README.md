@@ -1,6 +1,6 @@
 # AXI4-Lite 外设模块说明
 
-本目录（`rtl/axil/`）只存放 **AXI4-Lite 外设**相关的 SystemVerilog RTL：给每个 RV64 软核准备的控制寄存器块（当前含过渡性 per-core MAILBOX），以及一个双实例例化/综合检查顶层。RV64 软核本体、TCM、共享 mailbox 和中断控制器以后放在 `rtl/` 的其他子目录中，详见 [rtl/README.md](../README.md)。
+本目录（`rtl/axil/`）只存放 **AXI4-Lite 外设**相关的 SystemVerilog RTL：给每个 RV64 软核准备的控制寄存器块（当前含过渡性 per-core MAILBOX），以及一个双实例例化/综合检查顶层。RV64 软核本体、TCM、共享 mailbox 和中断控制器放在 `rtl/` 的其他子目录中；共享 mailbox 的 PS 侧实现当前位于 `rtl/memory/`，详见 [rtl/README.md](../README.md)。
 
 ## 1. 模块一览
 
@@ -11,7 +11,7 @@
 
 > 当前 `rtl/` 下**没有 RV64 软核本体、TCM、共享 BRAM/mailbox 实体、中断控制器或 cache/MMU 逻辑**。这些模块在软核选型和后续集成阶段再加入。
 
-> 目标架构中，四 CPU 共享 mailbox 使用独立的 AXI4-Lite 邮箱模块（规划 4KB 窗口，地址 `0xA000_2000`），由 `rtl/memory/` 实现；`rv64_axil_regs` 的 per-core `MAILBOX[0..3]` 将被替代并移除。当前 RTL 和测试仍保留过渡性 MAILBOX，迁移尚未实现。
+> 目标架构中，四 CPU 共享 mailbox 使用独立的 AXI4-Lite 邮箱模块（4KB 窗口，地址 `0xA000_2000`）。其 PS 侧已由 `rtl/memory/rv64_shared_mailbox.sv` 实现；RV64 访问端口、端口仲裁和 doorbell/IRQ 尚未实现。`rv64_axil_regs` 的 per-core `MAILBOX[0..3]` 将被替代并移除；当前 RTL 和测试仍保留过渡性 MAILBOX，迁移尚未完成。
 
 ## 2. `rv64_axil_regs`
 
@@ -185,17 +185,18 @@ PS Cortex-A53（Linux，AXI4-Lite 主机）
         │
    AXI Interconnect
         ├─ 0xA000_0000 窗口 → rv64_axil_0（rv64_axil_regs 实例）
-        └─ 0xA000_1000 窗口 → rv64_axil_1（rv64_axil_regs 实例）
+        ├─ 0xA000_1000 窗口 → rv64_axil_1（rv64_axil_regs 实例）
+        └─ 0xA000_2000 窗口 → shared_mailbox_0（rv64_shared_mailbox 实例）
 ```
 
 当前状态：
 
-- 两个窗口各 4KB，已在 Vivado 2020.2 主工程中映射；
+- 两个 per-core 窗口和共享 mailbox 窗口各 4KB，已在 Vivado 2020.2 主工程中映射；
 - 主工程两个 IP 实例目前都使用默认 `CORE_ID = 0x52563634`，软件通过地址区分窗口；
 - `core_pc_i`、`core_status_i`、`irq_set_i` 在主工程中暂时接 0；
 - 两个实例的 core 控制/IRQ 输出（当前含过渡性 MAILBOX 输出）尚未连接到真实 RV64 软核；
-- 当前工程仍包含 per-core MAILBOX0..3；目标共享 mailbox 的 AXI4-Lite 窗口尚未加入 Vivado 工程；
-- 主工程已完成实现/布线时序验证，尚未生成 bitstream/XSA。
+- 当前工程已加入共享 mailbox 的 0xA000_2000 AXI4-Lite 窗口；per-core MAILBOX0..3 仍作为过渡寄存器保留，目标迁移尚未完成；
+- 主工程已完成实现/布线时序验证，并已生成 bitstream/XSA；本机产物位于 `build/vivado/riscv_2cg/`，不纳入 Git。
 
 ## 5. 验证
 
@@ -210,10 +211,10 @@ PS Cortex-A53（Linux，AXI4-Lite 主机）
 
 ## 6. 计划中的 RTL 模块（尚未实现）
 
-后续在选定 RV64 软核后，建议增加以下模块：
+后续在选定 RV64 软核后，建议增加以下模块/接口：
 
 - RV64 软核封装（连接本地 ITCM/DTCM、控制/状态/IRQ 和 AXI4-Lite 寄存器接口）；
-- 四 CPU 共享 mailbox（AXI4-Lite 4KB 窗口、默认队列/消息规格见需求 4.4 节）；
+- 共享 mailbox 的 RV64 访问端口、PS/RV64 端口仲裁和可选 doorbell/IRQ（PS 侧 4KB AXI4-Lite 窗口已实现，默认队列/消息规格见需求 4.4 节）；
 - 双核顶层（将两个软核和 PS 控制窗口连接起来）。
 
 目前这些模块均不在本目录中，不应在文档或构建脚本中假定它们已存在。

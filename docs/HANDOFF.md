@@ -15,22 +15,23 @@
 - 在 `sim/tb_rv64_axil_regs.sv` 编写定向自检测试平台；Vivado 2020.2 xsim 测试通过（`AXIL_REGS_TEST_PASS`）。
 - 新增 `sim/tb_rv64_axil_regs_stress.sv`：512 次写/512 次读随机压力、16 地址槽覆盖、参考模型比较、B/R 反压和 AXI4-Lite 协议监视器；xsim 通过（`AXIL_REGS_STRESS_PASS`）。
 - 新增 [docs/MODULE_VERIFICATION.md](../docs/MODULE_VERIFICATION.md) 和 [docs/LINUX_PL_TEST.md](../docs/LINUX_PL_TEST.md)，记录模块验证范围和 PS Linux 测 PL 的步骤；`docs/` 下所有文件（包括 AXI4 总线 PDF）均已纳入 Git。
-- RTL 目录已按功能域分层：`rtl/README.md` 描述整体 RTL 结构与规划边界，AXI4-Lite 模块移入 `rtl/axil/`，并在 `rtl/axil/README.md` 中说明模块用途、寄存器、端口方向和时序逻辑。
+- RTL 目录已按功能域分层：`rtl/README.md` 描述整体 RTL 结构与规划边界，AXI4-Lite 模块在 `rtl/axil/`，共享 mailbox 的 PS 侧模块在 `rtl/memory/`，并分别维护模块 README。
 - `rtl/riscv/` 已建立 RISC-V 域结构占位：按指令集分 `rv32/`、`rv64/`，中断放在 `rtl/riscv/irq/`，明确中断属于 RISC-V 域；目前这些目录只有 README，没有可综合 RTL。
 - 从本机米联客 8X-2CG SDK 基础工程提取 PS 预设，保存为 `scripts/vivado/milianke8x2cg_zynq_cfg.tcl`；目标板为 C 套餐，PS DDR 调整为 2GB/64-bit。
 - 用 `scripts/vivado/create_project.tcl` 生成 Vivado 2020.2 基础工程：`build/vivado/riscv_2cg/riscv_2cg.xpr`；Block Design 校验通过，目标已生成。
 - 新增双实例例化顶层 `rtl/axil/rv64_axil_pair_top.sv`、约束 `constraints/rv64_axil_pair.xdc` 和综合脚本 `scripts/vivado/synth_axil_pair.tcl`；Vivado 2020.2 综合该顶层通过。
-- 主 PS 工程已运行 Vivado 2020.2 综合、opt/place/route（`route_design Complete!`）；后布线时序全部满足：Setup WNS +6.829ns、Hold WHS +0.005ns、Pulse WPWS +3.500ns，0 failing endpoints，无未约束端点。实现时序脚本为 `scripts/vivado/impl_riscv_2cg.tcl`。
+- 主 PS 工程（含第三个共享 mailbox 窗口）已运行 Vivado 2020.2 综合、opt/place/route（`route_design Complete!`）；后布线时序全部满足：Setup WNS +7.061ns、Hold WHS +0.030ns、Pulse WPWS +3.500ns，0 failing endpoints，无未约束端点。实现时序脚本为 `scripts/vivado/impl_riscv_2cg.tcl`。
 - [docs/VIVADO.md](../docs/VIVADO.md) 记录工程生成指令、当前工程组成、例化综合、后布线时序结果和已知告警。
-- 需求文档已冻结四 CPU 共享 mailbox 方案：PS 侧 AXI4-Lite 4KB 窗口（规划 `0xA000_2000`）、RV64 两个独立访问端口、3 个物理端口、1 块 BRAM36；默认 12 条有向队列、每队列深度 4、8B 消息头 + 最大 64B payload；队列由软件维护，A53 #0/A53 #1 之间默认走 Linux IPC。per-core `MAILBOX[0..3]` 目标移除，当前 RTL 仅保留为过渡实现。
+- 共享 mailbox 的 PS 侧 RTL `rtl/memory/rv64_shared_mailbox.sv` 已实现：4KB、32-bit AXI4-Lite、1024×32 BRAM；xsim 通过（`SHARED_MAILBOX_PASS`，536 次写/519 次读，16 个地址槽）；单模块 out-of-context 综合为 1 块 RAMB36E2、约 9 LUT、50 FF。IP `user:user:rv64_shared_mailbox:1.0` 已加入工程并映射到 `0xA000_2000`。
+- 已生成 bitstream 和 XSA：`build/vivado/riscv_2cg/riscv_2cg.runs/impl_1/system_wrapper.bit`（5,568,786 bytes）和 `build/vivado/riscv_2cg/riscv_2cg.xsa`（796,429 bytes，内含 `riscv_2cg.bit`）。二者为本机 `build/` 产物，不纳入 Git；生成脚本为 `scripts/vivado/bitstream_riscv_2cg.tcl`。
+- 需求文档已冻结四 CPU 共享 mailbox 方案：PS 侧 AXI4-Lite 4KB 窗口已实现（`0xA000_2000`），RV64 两个独立访问端口/3 个物理端口规划；1 块 BRAM36；默认 12 条有向队列、每队列深度 4、8B 消息头 + 最大 64B payload；队列由软件维护，A53 #0/A53 #1 之间默认走 Linux IPC。per-core `MAILBOX[0..3]` 目标移除，当前 RTL 仅保留为过渡实现。
 
 尚未开始/尚未集成：
 
-- bitstream 生成与 XSA 导出（综合、实现、布线已完成，时序通过）。
 - RV64 核选型与单核综合。
 - 两个 RV64 实际 RTL 接入、启动和复位链路。
 - PS Linux/UIO 驱动和 AXI4-Lite 访问程序。
-- 四 CPU 共享 mailbox/BRAM（含 AXI4-Lite 邮箱窗口、默认队列规格和 PS 逻辑通道）及 per-core `MAILBOX[0..3]` 移除迁移。
+- RV64 #0/#1 共享 mailbox 访问端口、端口仲裁、doorbell/IRQ、四 CPU 通信协议，以及 per-core `MAILBOX[0..3]` 移除迁移。
 - RV64 裸机/RTOS 示例程序。
 - PS Linux 启动与板级验证。
 
@@ -47,12 +48,12 @@
 | MMU | V1 不做，使用物理地址 |
 | cache | V1 不做 L1/L2/L3；本地 TCM/BRAM + 共享 BRAM |
 | 软核控制接口 | 每核一个 32-bit AXI4-Lite Slave 窗口 |
-| 控制连接 | PS `M_AXI_GP0`（IP 中映射为 `M_AXI_HPM0_FPD`）→ AXI Interconnect → 两个 per-core AXI4-Lite 控制 Slave；目标另加一个共享 mailbox AXI4-Lite Slave |
-| 控制窗口地址 | RV64 #0：`0xA000_0000`；RV64 #1：`0xA000_1000`；每个 4KB |
+| 控制连接 | PS `M_AXI_GP0`（IP 中映射为 `M_AXI_HPM0_FPD`）→ AXI Interconnect → 两个 per-core AXI4-Lite 控制 Slave + 一个共享 mailbox AXI4-Lite Slave |
+| 控制窗口地址 | RV64 #0：`0xA000_0000`；RV64 #1：`0xA000_1000`；共享 mailbox：`0xA000_2000`；每个 4KB |
 | 复位 | PS `pl_resetn0` 经 `proc_sys_reset_0` 同步到 100 MHz PL 时钟域 |
-| 数据/邮箱 | 共享 mailbox：AXI4-Lite 4KB 窗口（规划 `0xA000_2000`）；共享程序/数据 BRAM；PS 使用非缓存映射 |
+| 数据/邮箱 | 共享 mailbox：AXI4-Lite 4KB 窗口（`0xA000_2000`，PS 侧已实现）；共享程序/数据 BRAM；PS 使用非缓存映射 |
 | 共享 mailbox 参与者 | 4 个逻辑 CPU：A53 #0、A53 #1、RV64 #0、RV64 #1 |
-| 共享 mailbox 访问端口 | 物理端口规划 3 个：PS AXI（A53 双核共用）+ RV64 #0/RV64 #1 各自独立端口；A53 双核由 Linux per-CPU 逻辑通道区分 |
+| 共享 mailbox 访问端口 | 物理端口规划 3 个：PS AXI4-Lite（A53 双核共用）+ RV64 #0/RV64 #1 各自独立端口；当前只实现 PS 侧端口，RV64 端口/仲裁待实现；A53 双核由 Linux per-CPU 逻辑通道区分 |
 | 共享 mailbox 默认规格 | 4KB、32-bit、1 块 BRAM36；12 条有向队列、每队列深度 4；8B 消息头 + 最大 64B payload（80B 槽位）；软件维护队列，V1 轮询；A53 #0/A53 #1 默认 Linux IPC |
 | 共享 mailbox 仲裁 | PS AXI4-Lite 桥默认与 RV64 #0 共享 BRAM 端口，带防饥饿的轮询仲裁；RV64 #1 使用独立端口；PS 可由 AXI4-Lite READY 反压等待 |
 | per-core MAILBOX | 目标由共享 mailbox 替代并移除；当前 RTL 仍保留过渡性 `MAILBOX[0..3]`，迁移待实现 |
@@ -74,11 +75,12 @@
 Block Design `system` 包含：
 
 - `zynq_ultra_ps_e_0`：米联客 PS 预设；C 套餐 DDR 2GB/64-bit；`M_AXI_HPM0_FPD` 使能，PL0 为 100 MHz。
-- `axi_ic`：1 主 2 从 AXI Interconnect，连接 PS GP0 到两个 AXI4-Lite 从口。
+- `axi_ic`：1 主 3 从 AXI Interconnect，连接 PS GP0 到两个控制从口和一个共享 mailbox 从口。
 - `rv64_axil_0`、`rv64_axil_1`：自定义 IP `user:user:rv64_axil_regs:1.0`，分别映射到 `0xA000_0000` 和 `0xA000_1000`。
+- `shared_mailbox_0`：自定义 IP `user:user:rv64_shared_mailbox:1.0`，映射到 `0xA000_2000`；当前只实现 PS 侧 4KB AXI4-Lite 窗口。
 - `proc_sys_reset_0`：同步 PS 复位；`zero32/zero1/one1` 提供未接软核时的输入常量和复位锁定。
 - 两个寄存器实例的 `core_pc_i`、`core_status_i`、`irq_set_i` 当前接 0；`core_*_o` 输出尚未接软核。
-- 当前 RTL 仍保留过渡性 per-core `MAILBOX[0..3]`；目标共享 mailbox 的 AXI4-Lite 窗口尚未加入当前 Block Design。
+- 当前 RTL 仍保留过渡性 per-core `MAILBOX[0..3]`；共享 mailbox 的 AXI4-Lite 窗口已加入当前 Block Design。
 
 当前架构：
 
@@ -88,10 +90,11 @@ PS Cortex-A53 (Linux)
           │
       AXI Interconnect
        ├─ AXI4-Lite → rv64_axil_0 (0xA000_0000)
-       └─ AXI4-Lite → rv64_axil_1 (0xA000_1000)
+       ├─ AXI4-Lite → rv64_axil_1 (0xA000_1000)
+       └─ AXI4-Lite → shared_mailbox_0 (0xA000_2000)
 ```
 
-`rv64_axil_regs` 当前已实现：ID/版本、CONTROL、STATUS、PC、BOOT_ADDR、过渡性 MAILBOX[0..3]、IRQ_STATUS（W1C）、IRQ_ENABLE；Control 位为 START/HALT/RESET（bit0/1/2），RX 输入为 `core_pc_i`/`core_status_i`，IRQ 事件输入为 `irq_set_i`。共享 mailbox 接入时移除 MAILBOX[0..3]；详见需求文档。
+`rv64_axil_regs` 当前已实现：ID/版本、CONTROL、STATUS、PC、BOOT_ADDR、过渡性 MAILBOX[0..3]、IRQ_STATUS（W1C）、IRQ_ENABLE；Control 位为 START/HALT/RESET（bit0/1/2），RX 输入为 `core_pc_i`/`core_status_i`，IRQ 事件输入为 `irq_set_i`。共享 mailbox 接入时移除 MAILBOX[0..3]；详见需求文档。`rv64_shared_mailbox` 当前已实现 PS 侧 4KB AXI4-Lite 窗口，RV64 访问端口/仲裁和 doorbell/IRQ 未实现。
 
 ## 4. 目标硬件约束
 
@@ -106,16 +109,16 @@ PS Cortex-A53 (Linux)
 - AXI4-Lite 寄存器模块使用 Vivado 2020.2 xsim 编译、elaborate、运行自检，结果为 `AXIL_REGS_TEST_PASS`。
 - 当前测试覆盖：复位后 ID/VERSION、只读保护、CONTROL 输出、BOOT_ADDR 字节选通、4 个过渡性 per-core 邮箱寄存器、AW 先到/W 先到、IRQ 置位/W1C/屏蔽、未映射地址；共享 mailbox 接入后需迁移这些邮箱测试。
 - 随机压力测试覆盖：512 次写 + 512 次读、16 个地址槽、0~15 的随机 WSTRB、AW/W 0..3 周期延迟、B/R 0..2 周期反压、随机 core 状态/PC；与独立参考模型比较，协议监视器无失败。
+- 共享 mailbox PS 侧测试 `sim/tb_rv64_shared_mailbox.sv` 通过：536 次写、519 次读、16 个地址槽，`SHARED_MAILBOX_PASS`；单模块 out-of-context 综合为 1 块 RAMB36E2、约 9 LUT、50 FF。
 - Vivado 2020.2 已成功重新生成 PS Block Design（Milianke 2021.1 生成脚本去除版本检查后，使用 2020.2 内置的 `zynq_ultra_ps_e:3.3`）。
 - Block Design 校验和目标生成成功；已知告警包括 AWUSER/ARUSER 宽度提示和自定义 IP 封装时“SystemVerilog top 未完全支持”的提示，均未阻塞生成。
 - 双实例例化顶层 `rv64_axil_pair_top` 使用 Vivado 2020.2 在 `xczu2cg-sfvc784-1-e` 上综合通过：0 errors/0 warnings；438 LUT、622 FF、0 BRAM、0 DSP；100MHz setup WNS +8.570ns；synthesis 阶段 hold WHS -0.057ns（这是仅综合、未布局布线的估算值，不作为最终时序签核；主工程后布线时序另见下条）。
 - 综合报告位于本机 `build/vivado/axil_pair_synth/`（不提交）。
-- 主 PS + AXI4-Lite 工程 `riscv_2cg` 已完成实现/布线到 `route_design`；后布线时序满足：Setup WNS +6.829ns / TNS 0、Hold WHS +0.005ns / THS 0、Pulse WPWS +3.500ns / TPWS 0，0 failing endpoints，3548 setup/hold 端点全部通过；check_timing 无未约束内部端点、无未约束输入/输出；时钟交互 `clk_pl_0 -> clk_pl_0` 为 Clean。资源 992 LUT、1434 FF、0 BRAM、0 DSP。
+- 主 PS + AXI4-Lite + 共享 mailbox 工程 `riscv_2cg` 已完成实现/布线到 `route_design`；后布线时序满足：Setup WNS +7.061ns / TNS 0、Hold WHS +0.030ns / THS 0、Pulse WPWS +3.500ns / TPWS 0，0 failing endpoints，3770 setup/hold 端点全部通过；check_timing 无未约束内部端点、无未约束输入/输出；时钟交互 `clk_pl_0 -> clk_pl_0` 为 Clean。资源 1012 LUT、1485 FF、1 BRAM36、0 DSP。
 - 主工程时序报告位于本机 `build/vivado/riscv_2cg/timing_reports/`（不提交）。
 
 尚未运行：
 
-- bitstream 生成、XSA 导出。
 - PS Linux 启动、UIO/devmem 访问、上板 AXI4-Lite 测试。
 
 ## 6. 主要风险
@@ -132,7 +135,7 @@ PS Cortex-A53 (Linux)
 1. 确定 RV64 处理器核的具体实现和配置，并记录选择理由。
 2. 先综合单个 RV64 核：记录 LUT/FF/BRAM/DSP、100 MHz 时序和最高可达频率。
 3. 将第一个软核控制/状态/PC/IRQ 端口接入 `rv64_axil_0`，完成本地 BRAM 裸机启动。
-4. 在已通过实现/布线时序的 PS 基础工程上生成 bitstream/XSA，启动 PS Linux，并通过 UIO 或 `/dev/mem` 验证寄存器窗口。
+4. 使用已生成的 bitstream/XSA 启动 PS Linux，并通过 UIO 或 `/dev/mem` 验证两个 per-core 控制窗口和 `0xA000_2000` 共享 mailbox 窗口。
 5. 接入第二个 RV64，完成四 CPU 共享 mailbox（AXI4-Lite、4KB 默认规格）、双核 ping-pong、基础中断，并移除过渡性 per-core MAILBOX。
 6. 再考虑共享程序/数据 BRAM、DMA/数据通路和后续扩展；不要直接开始 NPU。
 

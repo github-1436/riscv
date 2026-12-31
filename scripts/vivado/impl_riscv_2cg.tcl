@@ -1,4 +1,4 @@
-# PS + AXI4-Lite 主工程的实现与后布线时序验证脚本。
+# PS + AXI4-Lite + 共享 mailbox 主工程的实现与后布线时序验证脚本。
 # 用法（仓库根目录）：
 #   vivado -mode batch -source scripts/vivado/impl_riscv_2cg.tcl
 # 报告写入 build/vivado/riscv_2cg/timing_reports。

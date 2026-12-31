@@ -6,7 +6,8 @@
 
 - RV64 软核本体或软核封装、启动/复位接口；
 - 本地 ITCM/DTCM 或软核专用存储接口；
-- 与 [`../../axil/rv64_axil_regs.sv`](../../axil/rv64_axil_regs.sv) 相接的 core 侧 PC、STATUS、START/HALT/RESET、BOOT_ADDR、MAILBOX 和 IRQ 端口；
+- 与 [`../../axil/rv64_axil_regs.sv`](../../axil/rv64_axil_regs.sv) 相接的 core 侧 PC、STATUS、START/HALT/RESET、BOOT_ADDR 和 IRQ 端口；
+- 与 [`../../memory/rv64_shared_mailbox.sv`](../../memory/rv64_shared_mailbox.sv) 相接的 RV64 邮箱访问端口（待实现）；
 - 具体 ISA 配置和时序说明。
 
 约束：

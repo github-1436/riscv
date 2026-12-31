@@ -33,8 +33,10 @@ build/vivado/riscv_2cg/riscv_2cg.xpr
 
 `scripts/vivado/create_project.tcl` 依次完成：
 
-1. 用 `rtl/axil/rv64_axil_regs.sv` 封装自定义 IP `user:user:rv64_axil_regs:1.0`，放入 `build/vivado/ip_repo`。
-2. 新建 Vivado 工程，并添加自建 IP 仓库。
+1. 分别封装两个自定义 IP，并放入 `build/vivado/ip_repo` 的独立子目录：
+   - `rtl/axil/rv64_axil_regs.sv` → `user:user:rv64_axil_regs:1.0`
+   - `rtl/memory/rv64_shared_mailbox.sv` → `user:user:rv64_shared_mailbox:1.0`
+2. 新建 Vivado 工程，并添加两个自建 IP 仓库路径。
 3. 以 `scripts/vivado/milianke8x2cg_zynq_cfg.tcl` 为 PS 预设创建 `zynq_ultra_ps_e:3.3`。
 4. 按 C 套餐覆盖：
    - `PSU__DDRC__BUS_WIDTH = 64 Bit`
@@ -42,10 +44,11 @@ build/vivado/riscv_2cg/riscv_2cg.xpr
    - PL0 = 100 MHz
    - 使能 `M_AXI_GP0`，数据宽度 32 bit
    - 使能同步 PL 复位
-5. 创建 AXI Interconnect、两个 `rv64_axil_regs` 实例、同步复位和常量。
-6. 分配两个 AXI4-Lite 窗口：
+5. 创建 1 主 3 从 AXI Interconnect、两个 `rv64_axil_regs` 实例、一个 `rv64_shared_mailbox` 实例、同步复位和常量。
+6. 分配三个 AXI4-Lite 窗口：
    - RV64 #0：`0xA000_0000`，4KB
    - RV64 #1：`0xA000_1000`，4KB
+   - 共享 mailbox：`0xA000_2000`，4KB
 7. 生成 wrapper、BD 输出产品和工程文件。
 
 ## 当前 Block Design 组成
@@ -53,13 +56,16 @@ build/vivado/riscv_2cg/riscv_2cg.xpr
 | 实例 | 说明 |
 |---|---|
 | `zynq_ultra_ps_e_0` | PS，C 套餐 2GB/64-bit DDR，QSPI + eMMC；PL0 100 MHz |
-| `axi_ic` | 1 主 2 从 AXI Interconnect |
+| `axi_ic` | 1 主 3 从 AXI Interconnect |
 | `rv64_axil_0` | 自定义 AXI4-Lite 寄存器 IP，映射到 `0xA000_0000` |
 | `rv64_axil_1` | 自定义 AXI4-Lite 寄存器 IP，映射到 `0xA000_1000` |
+| `shared_mailbox_0` | 自定义 AXI4-Lite 共享 mailbox IP，映射到 `0xA000_2000`；当前只实现 PS 侧窗口 |
 | `proc_sys_reset_0` | 将 PS `pl_resetn0` 同步到 PL 时钟域 |
 | `zero32/zero1/one1` | 未接软核时的输入常量和复位常量 |
 
-RV64 软核尚未接入；两个寄存器 IP 的 `core_pc_i`、`core_status_i`、`irq_set_i` 当前接 0，软核输出端口暂未使用。
+RV64 软核尚未接入；两个寄存器 IP 的 `core_pc_i`、`core_status_i`、`irq_set_i` 当前接 0，软核输出端口暂未使用。共享 mailbox 的 RV64 访问端口、端口仲裁和 doorbell/IRQ 也尚未实现。
+
+共享 mailbox 的模块说明见 [rtl/memory/README.md](../rtl/memory/README.md)，PS 侧验证结果见 [docs/MODULE_VERIFICATION.md](MODULE_VERIFICATION.md)。
 
 ## 双实例例化与综合
 
@@ -105,21 +111,23 @@ RV64 软核尚未接入；两个寄存器 IP 的 `core_pc_i`、`core_status_i`�
 & 'D:\Xilinx\Vivado\2020.2\bin\vivado.bat' -mode batch -source scripts\vivado\impl_riscv_2cg.tcl
 ```
 
-该脚本打开 `build/vivado/riscv_2cg/riscv_2cg.xpr`，运行综合、opt/place/route（停在 `route_design`，不生成 bitstream），输出后布线时序和资源报告。已得到的结果：
+该脚本打开 `build/vivado/riscv_2cg/riscv_2cg.xpr`，运行综合、opt/place/route（停在 `route_design`，不生成 bitstream），输出后布线时序和资源报告。主工程包含两个 per-core 控制窗口和 `0xA000_2000` 共享 mailbox 窗口。已得到的结果：
 
 | 检查项 | 结果 |
 |---|---:|
 | 实现状态 | `route_design Complete!` |
-| Setup WNS / TNS | +6.829 ns / 0.000 ns |
-| Setup failing / total endpoints | 0 / 3548 |
-| Hold WHS / THS | +0.005 ns / 0.000 ns |
-| Hold failing / total endpoints | 0 / 3548 |
+| Setup WNS / TNS | +7.061 ns / 0.000 ns |
+| Setup failing / total endpoints | 0 / 3770 |
+| Hold WHS / THS | +0.030 ns / 0.000 ns |
+| Hold failing / total endpoints | 0 / 3770 |
 | Pulse width WPWS / TPWS | +3.500 ns / 0.000 ns |
-| Pulse width failing / total endpoints | 0 / 1513 |
+| Pulse width failing / total endpoints | 0 / 1566 |
 | 约束结论 | `All user specified timing constraints are met.` |
 | check_timing | 无未约束内部端点，无未约束输入/输出 |
-| 时钟交互 | `clk_pl_0 -> clk_pl_0`，Clean，WNS +6.83 ns |
-| 资源 | 992 LUT、1434 FF、0 BRAM、0 DSP |
+| 时钟交互 | `clk_pl_0 -> clk_pl_0`，Clean，WNS +7.06 ns |
+| 资源 | 1012 LUT、1485 FF、1 BRAM36、0 DSP |
+| Bitstream | `write_bitstream Complete!` |
+| XSA | 已导出，包含 `riscv_2cg.bit` |
 
 时钟为 PS `pl_clk0` 100 MHz。报告：
 
@@ -131,7 +139,25 @@ build/vivado/riscv_2cg/timing_reports/utilization.rpt
 build/vivado/riscv_2cg/timing_reports/clock_interaction.rpt
 ```
 
-注意：上述时序签核针对主 PS + AXI4-Lite 工程。前面的 `rv64_axil_pair_top` 是仅综合的文本例化顶层，其 synthesis 阶段 hold 估算值不作为最终时序签核；它没有运行 implementation。
+注意：上述时序签核针对主 PS + AXI4-Lite + 共享 mailbox 工程。前面的 `rv64_axil_pair_top` 是仅综合的文本例化顶层，其 synthesis 阶段 hold 估算值不作为最终时序签核；它没有运行 implementation。
+
+## Bitstream 和 XSA
+
+`scripts/vivado/bitstream_riscv_2cg.tcl` 在已实现/布线的工程上执行 `write_bitstream` 并导出 XSA：
+
+```powershell
+& 'D:\Xilinx\Vivado\2020.2\bin\vivado.bat' -mode batch -source scripts\vivado\bitstream_riscv_2cg.tcl
+```
+
+本机已成功生成（`BITSTREAM_READY`）：
+
+```text
+build/vivado/riscv_2cg/riscv_2cg.runs/impl_1/system_wrapper.bit
+build/vivado/riscv_2cg/riscv_2cg.xsa
+```
+
+`riscv_2cg.xsa` 内包含 `riscv_2cg.bit`。bitstream/XSA 是本机 `build/` 生成物，不提交到 Git；PS 启动时需要用这个 XSA 生成匹配的 FSBL/BOOT.BIN，详见 [LINUX_PL_TEST.md](LINUX_PL_TEST.md)。
+
 ## AXI4-Lite 信号方向
 
 主 PS/AXI Interconnect 是 AXI4-Lite 主机，`rv64_axil_0` / `rv64_axil_1` 中的 `rv64_axil_regs` 是从机。每个实例的端口方向如下：
@@ -161,4 +187,4 @@ build/vivado/riscv_2cg/timing_reports/clock_interaction.rpt
 
 1. 选择 RV64 处理器核并进行单核综合。
 2. 将软核接入两个 `rv64_axil_regs` 实例的 core 侧端口。
-3. 在已通过实现/布线时序的 PS 基础工程上生成 bitstream/XSA，启动 PS Linux，验证 AXI4-Lite 寄存器窗口。
+3. 使用已生成的 bitstream/XSA 启动 PS Linux，验证两个 per-core AXI4-Lite 控制窗口和 `0xA000_2000` 共享 mailbox 窗口。

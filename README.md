@@ -28,6 +28,9 @@ riscv/
 │   │   ├── README.md              # 模块用途、寄存器与时序逻辑
 │   │   ├── rv64_axil_regs.sv      # 单核 AXI4-Lite 控制/IRQ 寄存器（当前含过渡性 MAILBOX）
 │   │   └── rv64_axil_pair_top.sv  # 双实例例化/综合用顶层
+│   ├── memory/                    # 共享 mailbox / memory 域
+│   │   ├── README.md              # PS 侧共享 mailbox 模块说明
+│   │   └── rv64_shared_mailbox.sv # PS 侧 4KB AXI4-Lite 共享 mailbox
 │   └── riscv/                     # RISC-V 域（目前只有分层 README 占位）
 │       ├── README.md
 │       ├── rv32/
@@ -38,7 +41,8 @@ riscv/
 │           └── README.md
 ├── sim/
 │   ├── tb_rv64_axil_regs.sv       # AXI4-Lite 寄存器定向自检测试平台
-│   └── tb_rv64_axil_regs_stress.sv  # 随机压力测试 + AXI4-Lite 协议监视器
+│   ├── tb_rv64_axil_regs_stress.sv  # 随机压力测试 + AXI4-Lite 协议监视器
+│   └── tb_rv64_shared_mailbox.sv  # 共享 mailbox PS 侧 AXI4-Lite 测试平台
 ├── constraints/
 │   └── rv64_axil_pair.xdc         # 双实例综合用 100MHz 时钟约束
 └── scripts/
@@ -46,10 +50,11 @@ riscv/
         ├── create_project.tcl     # Vivado 2020.2 PS+AXI 工程生成脚本
         ├── synth_axil_pair.tcl    # 双实例例化综合脚本
         ├── impl_riscv_2cg.tcl     # 主工程实现/布线/时序验证脚本
+        ├── bitstream_riscv_2cg.tcl # 主工程 bitstream/XSA 导出脚本
         └── milianke8x2cg_zynq_cfg.tcl  # 米联客 8X-2CG PS 预设
 ```
 
-当前进度：PS + AXI4-Lite 基础 Vivado 工程已生成；AXI4-Lite 寄存器模块已通过 xsim 定向测试和随机压力测试；双实例例化顶层已在 Vivado 2020.2 综合通过；PS 主工程已完成实现/布线，后布线时序全部满足，但尚未生成 bitstream/XSA。RV64 软核、PS Linux/UIO 驱动、四 CPU 共享 mailbox（PS 侧 AXI4-Lite、4KB 默认规格）和 per-core MAILBOX 迁移尚未实现。
+当前进度：PS + AXI4-Lite + 共享 mailbox 基础 Vivado 工程已生成；AXI4-Lite 寄存器模块已通过 xsim 定向测试和随机压力测试；双实例例化顶层已在 Vivado 2020.2 综合通过；共享 mailbox 的 PS 侧 AXI4-Lite 4KB 窗口已实现并验证；PS 主工程已完成实现/布线，后布线时序全部满足，且已生成本机 bitstream/XSA。RV64 软核、RV64 mailbox 访问端口/仲裁、PS Linux/UIO 驱动、四 CPU 通信协议和 per-core MAILBOX 迁移尚未实现。
 
 ## 已生成的工程
 
@@ -59,11 +64,12 @@ Vivado 2020.2 工程生成在本机（不纳入 Git）：
 build/vivado/riscv_2cg/riscv_2cg.xpr
 ```
 
-工程包含 PS、AXI Interconnect、同步复位和两个 AXI4-Lite 控制窗口，地址为：
+工程包含 PS、AXI Interconnect、同步复位、两个 AXI4-Lite 控制窗口和一个共享 mailbox AXI4-Lite 窗口，地址为：
 
 ```text
 RV64 #0 控制窗口：0xA000_0000 - 0xA000_0FFF
 RV64 #1 控制窗口：0xA000_1000 - 0xA000_1FFF
+共享 mailbox 窗口：0xA000_2000 - 0xA000_2FFF
 ```
 
 重新生成命令（在仓库根目录执行）：
@@ -115,26 +121,33 @@ riscv/
 
 ## 主工程时序验证
 
-对 PS + AXI4-Lite 主工程运行 Vivado 2020.2 综合、opt/place/route 后，后布线时序结果：
+对 PS + AXI4-Lite + 共享 mailbox 主工程运行 Vivado 2020.2 综合、opt/place/route 后，后布线时序结果：
 
 | 检查项 | 结果 |
 |---|---:|
-| Setup WNS / TNS | +6.829 ns / 0.000 ns |
-| Setup failing / total endpoints | 0 / 3548 |
-| Hold WHS / THS | +0.005 ns / 0.000 ns |
-| Hold failing / total endpoints | 0 / 3548 |
+| Setup WNS / TNS | +7.061 ns / 0.000 ns |
+| Setup failing / total endpoints | 0 / 3770 |
+| Hold WHS / THS | +0.030 ns / 0.000 ns |
+| Hold failing / total endpoints | 0 / 3770 |
 | Pulse width WPWS / TPWS | +3.500 ns / 0.000 ns |
-| Pulse width failing / total endpoints | 0 / 1513 |
+| Pulse width failing / total endpoints | 0 / 1566 |
 | 约束结论 | `All user specified timing constraints are met.` |
 | check_timing | 无未约束内部端点，无未约束输入/输出 |
-| 资源 | 992 LUT、1434 FF、0 BRAM、0 DSP |
+| 资源 | 1012 LUT、1485 FF、1 BRAM36、0 DSP |
 
-主时钟为 PS `pl_clk0` 100 MHz；时钟交互报告显示 `clk_pl_0 -> clk_pl_0` 为 Clean。实现运行到 `route_design`（`route_design Complete!`），但未生成 bitstream/XSA。
+主时钟为 PS `pl_clk0` 100 MHz；时钟交互报告显示 `clk_pl_0 -> clk_pl_0` 为 Clean。实现运行到 `route_design` 并完成 `write_bitstream`，XSA 已导出（本机路径见 [docs/HANDOFF.md](docs/HANDOFF.md)，不提交到 Git）。
 
 时序报告位于本机 `build/vivado/riscv_2cg/timing_reports/`（不提交），重新运行：
 
 ```powershell
 & 'D:\Xilinx\Vivado\2020.2\bin\vivado.bat' -mode batch -source scripts\vivado\impl_riscv_2cg.tcl
+```
+
+bitstream/XSA 生成脚本为 `scripts/vivado/bitstream_riscv_2cg.tcl`；本机已生成：
+
+```text
+build/vivado/riscv_2cg/riscv_2cg.runs/impl_1/system_wrapper.bit
+build/vivado/riscv_2cg/riscv_2cg.xsa
 ```
 
 ## 模块级验证
@@ -145,6 +158,8 @@ riscv/
 - 随机压力测试：512 次写 + 512 次读，16 个地址槽全部覆盖，随机数据和字节选通、AW/W 延迟、B/R 反压、core 输入随机化；输出 `AXIL_REGS_STRESS_PASS`。
 - 协议监视器检查 BVALID/RVALID 请求前提、BRESP/RRESP、VALID 挂起期间握手信号等，无失败。
 
+共享 mailbox 的 PS 侧 4KB AXI4-Lite 窗口也已完成模块级验证：536 次写、519 次读、16 个地址槽，输出 `SHARED_MAILBOX_PASS`；单模块独立综合推断 1 块 RAMB36E2，约 9 LUT、50 FF。
+
 详细测试范围、复现命令和未覆盖项见 [docs/MODULE_VERIFICATION.md](docs/MODULE_VERIFICATION.md)。
 
 ## 文档入口
@@ -152,6 +167,7 @@ riscv/
 - [项目需求文档](项目需求/需求文档.md)：V1 目标、C 套餐硬件资源、AXI4-Lite 寄存器定义、双核架构、存储与缓存策略、验收标准、风险与待确认项。
 - [RTL 工程结构](rtl/README.md)：RTL 按功能域分层的结构、规划目录和系统级关系。
 - [AXI4-Lite 模块说明](rtl/axil/README.md)：每个 AXI4-Lite 模块的功能、寄存器、端口方向和时序逻辑。
+- [共享 mailbox 模块说明](rtl/memory/README.md)：PS 侧 4KB AXI4-Lite 窗口、BRAM、时序、验证和 RV64 后续端口。
 - [AXI4-Lite 写寄存器电路图](rtl/axil/README.md#26-写寄存器电路图)：`merge_strobes` 的单字节触发器切片和四字节并行结构。
 - [AGENTS.md](AGENTS.md)：DSH 工作区指令，记录已定约束、编码规范、下一步和禁止事项。
 - [docs/HANDOFF.md](docs/HANDOFF.md)：当前进度、架构、风险和跨设备接续方法。

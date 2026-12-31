@@ -16,6 +16,8 @@ riscv/
 ├── docs/
 │   ├── HANDOFF.md                 # 项目交接状态与跨设备接续说明
 │   ├── VIVADO.md                  # Vivado 2020.2 工程生成与当前工程说明
+│   ├── MODULE_VERIFICATION.md      # 模块级验证范围、测试与结果
+│   ├── LINUX_PL_TEST.md           # PS Linux 访问/验证 PL 的步骤
 │   └── 3-2-03_米联客2022版AXI4总线专题.pdf  # 米联客 AXI4 总线参考资料
 ├── 项目需求/
 │   └── 需求文档.md                 # V1 项目需求基线
@@ -23,7 +25,8 @@ riscv/
 │   ├── rv64_axil_regs.sv          # 单核 AXI4-Lite 控制/状态/邮箱寄存器块
 │   └── rv64_axil_pair_top.sv      # 双实例例化/综合用顶层
 ├── sim/
-│   └── tb_rv64_axil_regs.sv       # AXI4-Lite 寄存器自检测试平台
+│   ├── tb_rv64_axil_regs.sv       # AXI4-Lite 寄存器定向自检测试平台
+│   └── tb_rv64_axil_regs_stress.sv  # 随机压力测试 + AXI4-Lite 协议监视器
 ├── constraints/
 │   └── rv64_axil_pair.xdc         # 双实例综合用 100MHz 时钟约束
 └── scripts/
@@ -34,7 +37,7 @@ riscv/
         └── milianke8x2cg_zynq_cfg.tcl  # 米联客 8X-2CG PS 预设
 ```
 
-当前进度：PS + AXI4-Lite 基础 Vivado 工程已生成；AXI4-Lite 寄存器模块已用 xsim 自检通过；双实例例化顶层已在 Vivado 2020.2 综合通过；PS 主工程已完成实现/布线，后布线时序全部满足，但尚未生成 bitstream/XSA。RV64 软核、PS Linux/UIO 驱动和双核通信尚未实现。
+当前进度：PS + AXI4-Lite 基础 Vivado 工程已生成；AXI4-Lite 寄存器模块已通过 xsim 定向测试和随机压力测试；双实例例化顶层已在 Vivado 2020.2 综合通过；PS 主工程已完成实现/布线，后布线时序全部满足，但尚未生成 bitstream/XSA。RV64 软核、PS Linux/UIO 驱动和双核通信尚未实现。
 
 ## 已生成的工程
 
@@ -79,7 +82,7 @@ riscv/
 | `项目需求/` | 记录项目需求、范围、接口、验收标准和待确认项 | 已建立 |
 | `docs/` | 交接状态、Vivado 工程说明及后续设计/验收记录 | 已建立 |
 | `rtl/` | SystemVerilog RTL；AXI4-Lite 寄存器块、双实例例化顶层 | 已建立 |
-| `sim/` | SystemVerilog 测试平台与仿真 | 已建立 |
+| `sim/` | SystemVerilog 定向/随机测试平台与仿真 | 已建立 |
 | `scripts/vivado/` | Vivado 工程生成、例化综合、实现时序脚本和 PS 预设 | 已建立 |
 | `sw/ps/` | PS 端 Linux 驱动、UIO 访问程序和测试工具 | 规划 |
 | `sw/rv64/` | RV64 裸机/RTOS 示例程序 | 规划 |
@@ -121,12 +124,25 @@ riscv/
 ```powershell
 & 'D:\Xilinx\Vivado\2020.2\bin\vivado.bat' -mode batch -source scripts\vivado\impl_riscv_2cg.tcl
 ```
+
+## 模块级验证
+
+`rv64_axil_regs` 的模块级验证已完成：
+
+- 定向测试：`AXIL_REGS_TEST_PASS`。
+- 随机压力测试：512 次写 + 512 次读，16 个地址槽全部覆盖，随机数据和字节选通、AW/W 延迟、B/R 反压、core 输入随机化；输出 `AXIL_REGS_STRESS_PASS`。
+- 协议监视器检查 BVALID/RVALID 请求前提、BRESP/RRESP、VALID 挂起期间握手信号等，无失败。
+
+详细测试范围、复现命令和未覆盖项见 [docs/MODULE_VERIFICATION.md](docs/MODULE_VERIFICATION.md)。
+
 ## 文档入口
 
 - [项目需求文档](项目需求/需求文档.md)：V1 目标、C 套餐硬件资源、AXI4-Lite 寄存器定义、双核架构、存储与缓存策略、验收标准、风险与待确认项。
 - [AGENTS.md](AGENTS.md)：DSH 工作区指令，记录已定约束、编码规范、下一步和禁止事项。
 - [docs/HANDOFF.md](docs/HANDOFF.md)：当前进度、架构、风险和跨设备接续方法。
 - [docs/VIVADO.md](docs/VIVADO.md)：Vivado 2020.2 工程生成方法、当前工程内容和已知告警。
+- [docs/MODULE_VERIFICATION.md](docs/MODULE_VERIFICATION.md)：模块级定向/随机测试、参考模型和协议检查结果。
+- [docs/LINUX_PL_TEST.md](docs/LINUX_PL_TEST.md)：通过 `/dev/mem` 或 UIO 从 PS Linux 测试 PL AXI4-Lite 的步骤。
 - [AXI4 总线专题 PDF](docs/3-2-03_米联客2022版AXI4总线专题.pdf)：米联客 2022 版 AXI4 总线参考资料。
 
 ## 工程约定

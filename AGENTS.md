@@ -6,6 +6,7 @@
 
 - 需求与方案已形成；Vivado 2020.2 基础工程、AXI4-Lite 寄存器模块和自检测试平台已建立。
 - `rtl/rv64_axil_regs.sv` 已通过 xsim 自检测试（ID/版本、读写、字节选通、AW/W 分离、邮箱、IRQ、W1C）。
+- 新增随机压力测试 `sim/tb_rv64_axil_regs_stress.sv`：512 次写/512 次读、16 地址槽、随机 AW/W 延迟与 B/R 反压、参考模型和 AXI4-Lite 协议监视器；输出 `AXIL_REGS_STRESS_PASS`。
 - 已生成 PS + AXI Interconnect + 两个 AXI4-Lite 控制窗口的 Vivado 工程：`build/vivado/riscv_2cg/riscv_2cg.xpr`（生成物，不提交）。
 - 已生成双实例例化顶层 `rtl/rv64_axil_pair_top.sv` 和综合脚本；Vivado 2020.2 综合通过（0 errors、0 warnings；438 LUT、622 FF、0 BRAM、0 DSP；100MHz setup WNS +8.570ns；synthesis 阶段 hold -0.057ns 待实现阶段收敛）。
 - 主 PS 工程已完成综合、opt/place/route；后布线时序全部满足（Setup WNS +6.829ns、Hold WHS +0.005ns、Pulse WPWS +3.500ns，0 failing endpoints，无未约束端点）；尚未生成 bitstream/XSA。

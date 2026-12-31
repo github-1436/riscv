@@ -12,7 +12,9 @@
 - [项目需求/需求文档.md](../项目需求/需求文档.md) 记录 V1 需求、范围、寄存器、验收标准、风险和待确认项。
 - 根 [AGENTS.md](../AGENTS.md) 记录代理工作约束和当前决策。
 - 在 `rtl/rv64_axil_regs.sv` 实现单核 AXI4-Lite 控制/状态/邮箱/中断寄存器块。
-- 在 `sim/tb_rv64_axil_regs.sv` 编写自检测试平台；Vivado 2020.2 xsim 测试通过（`AXIL_REGS_TEST_PASS`）。
+- 在 `sim/tb_rv64_axil_regs.sv` 编写定向自检测试平台；Vivado 2020.2 xsim 测试通过（`AXIL_REGS_TEST_PASS`）。
+- 新增 `sim/tb_rv64_axil_regs_stress.sv`：512 次写/512 次读随机压力、16 地址槽覆盖、参考模型比较、B/R 反压和 AXI4-Lite 协议监视器；xsim 通过（`AXIL_REGS_STRESS_PASS`）。
+- 新增 [docs/MODULE_VERIFICATION.md](../docs/MODULE_VERIFICATION.md) 和 [docs/LINUX_PL_TEST.md](../docs/LINUX_PL_TEST.md)，记录模块验证范围和 PS Linux 测 PL 的步骤；`docs/` 下所有文件（包括 AXI4 总线 PDF）均已纳入 Git。
 - 从本机米联客 8X-2CG SDK 基础工程提取 PS 预设，保存为 `scripts/vivado/milianke8x2cg_zynq_cfg.tcl`；目标板为 C 套餐，PS DDR 调整为 2GB/64-bit。
 - 用 `scripts/vivado/create_project.tcl` 生成 Vivado 2020.2 基础工程：`build/vivado/riscv_2cg/riscv_2cg.xpr`；Block Design 校验通过，目标已生成。
 - 新增双实例例化顶层 `rtl/rv64_axil_pair_top.sv`、约束 `constraints/rv64_axil_pair.xdc` 和综合脚本 `scripts/vivado/synth_axil_pair.tcl`；Vivado 2020.2 综合该顶层通过。
@@ -91,6 +93,7 @@ PS Cortex-A53 (Linux)
 
 - AXI4-Lite 寄存器模块使用 Vivado 2020.2 xsim 编译、elaborate、运行自检，结果为 `AXIL_REGS_TEST_PASS`。
 - 测试覆盖：复位后 ID/VERSION、只读保护、CONTROL 输出、BOOT_ADDR 字节选通、4 个邮箱寄存器、AW 先到/W 先到、IRQ 置位/W1C/屏蔽、未映射地址。
+- 随机压力测试覆盖：512 次写 + 512 次读、16 个地址槽、0~15 的随机 WSTRB、AW/W 0..3 周期延迟、B/R 0..2 周期反压、随机 core 状态/PC；与独立参考模型比较，协议监视器无失败。
 - Vivado 2020.2 已成功重新生成 PS Block Design（Milianke 2021.1 生成脚本去除版本检查后，使用 2020.2 内置的 `zynq_ultra_ps_e:3.3`）。
 - Block Design 校验和目标生成成功；已知告警包括 AWUSER/ARUSER 宽度提示和自定义 IP 封装时“SystemVerilog top 未完全支持”的提示，均未阻塞生成。
 - 双实例例化顶层 `rv64_axil_pair_top` 使用 Vivado 2020.2 在 `xczu2cg-sfvc784-1-e` 上综合通过：0 errors/0 warnings；438 LUT、622 FF、0 BRAM、0 DSP；100MHz setup WNS +8.570ns；synthesis 阶段 hold WHS -0.057ns（这是仅综合、未布局布线的估算值，不作为最终时序签核；主工程后布线时序另见下条）。

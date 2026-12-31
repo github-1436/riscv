@@ -1,0 +1,118 @@
+# 用 PS Linux 测试 PL AXI4-Lite
+
+## 1. 当前前提
+
+当前 `riscv_2cg` 工程只做到实现/布线（`route_design Complete!`），**尚未生成 bitstream 和 XSA**，也尚未在真实 C 套餐板上启动 Linux 验证。因此下面第一步是生成带当前 PL 设计的启动文件。
+
+PS 的 M_AXI_GP0（IP 中为 `M_AXI_HPM0_FPD` 地址空间）、PL0 时钟和复位，需要由与 XSA 匹配的 FSBL/psu_init 配置。不要假设只在原来的米联客 Linux 中加载一个 PL bitstream 就能直接使用本工程的 0xA0000000 地址窗口；建议用新 XSA 重新生成 FSBL/BOOT.BIN（或按米联客流程重建 PetaLinux）后再测。
+
+## 2. 生成 bitstream/XSA
+
+1. 用 Vivado 2020.2 打开 `build/vivado/riscv_2cg/riscv_2cg.xpr`。
+2. 在 Implementation 完成后执行 **Generate Bitstream**。
+3. 在 Vivado 中导出硬件（Export Hardware），勾选 Include Bitstream，得到 XSA。
+4. 用该 XSA 生成与当前 PS 配置匹配的 FSBL/BOOT.BIN（或 PetaLinux 镜像），启动 Linux。
+
+也可以先继续运行主工程的实现脚本确认时序，再执行 bitstream 生成：
+
+```powershell
+& 'D:\Xilinx\Vivado\2020.2\bin\vivado.bat' -mode batch -source scripts\vivado\impl_riscv_2cg.tcl
+```
+
+脚本当前只运行到 `route_design`；bitstream 这一步可在 Vivado GUI 中完成。
+
+## 3. 快速验证：/dev/mem 或 busybox devmem
+
+Linux 启动并且当前 PL 设计已经加载后，先确认寄存器窗口可以访问。当前工程地址：
+
+```text
+RV64 #0 控制窗口：0xA000_0000 - 0xA000_0FFF
+RV64 #1 控制窗口：0xA000_1000 - 0xA000_1FFF
+```
+
+如果系统带有 `busybox devmem` 或独立 `devmem` 工具：
+
+```sh
+# ID 和 VERSION：当前两个 AXI4-Lite 实例都使用默认 CORE_ID
+busybox devmem 0xA0000000 32     # 期望 0x52563634 ("RV64")
+busybox devmem 0xA0000004 32     # 期望 0x00010000
+busybox devmem 0xA0001000 32     # 期望 0x52563634
+busybox devmem 0xA0001004 32     # 期望 0x00010000
+
+# BOOT_ADDR 写后读回（偏移 0x014）
+busybox devmem 0xA0000014 32 0x12345678
+busybox devmem 0xA0000014 32     # 期望 0x12345678
+
+# RV64 #1 的 MAILBOX0 写后读回（偏移 0x020）
+busybox devmem 0xA0001020 32 0xCAFEBABE
+busybox devmem 0xA0001020 32     # 期望 0xCAFEBABE
+```
+
+注意：
+
+- 当前两个寄存器实例的 `CORE_ID` 都是默认值 `0x52563634`，通过控制窗口地址区分；以后如果给第二个实例设置不同 `CORE_ID`，相应调整期望值。
+- 只读寄存器（ID、VERSION、STATUS、PC）写入会被忽略；未映射地址读为 0、写被忽略，不会产生总线错误。
+- 当前 RV64 软核尚未接入，STATUS/PC 输入和 IRQ 事件输入都接 0，CONTROL/MAILBOX 写入只做寄存器回读，不会控制真实软核。
+- `/dev/mem` 需要内核启用 `CONFIG_DEVMEM`，并可能受 `CONFIG_STRICT_DEVMEM` 或 `iomem=relaxed` 等启动参数限制。如果 `/dev/mem` 无法映射，改用 UIO。
+
+## 4. 正式方式：设备树 + UIO
+
+UIO 适合后续作为 Linux 用户态驱动接口。当前硬件没有把 IRQ 引出到 PS，因此先验证寄存器映射和轮询读写即可。
+
+建议在设备树/overlay 中增加两个 4KB 节点（节点名可按板级命名调整）：
+
+```dts
+/ {
+    amba_pl: amba_pl {
+        compatible = "simple-bus";
+        #address-cells = <2>;
+        #size-cells = <2>;
+        ranges;
+
+        rv64_axil_0: rv64_axil@a0000000 {
+            compatible = "generic-uio";
+            reg = <0x0 0xA0000000 0x0 0x1000>;
+        };
+
+        rv64_axil_1: rv64_axil@a0001000 {
+            compatible = "generic-uio";
+            reg = <0x0 0xA0001000 0x0 0x1000>;
+        };
+    };
+};
+```
+
+使用通用 UIO 平台驱动时，需要内核启用：
+
+```text
+CONFIG_UIO=y
+CONFIG_UIO_PDRV_GENIRQ=y
+```
+
+并确保 `uio_pdrv_genirq` 能匹配 `generic-uio`（例如启动参数加 `uio_pdrv_genirq.of_id=generic-uio`）。绑定成功后通常出现 `/dev/uio0`、`/dev/uio1`，可用 `/sys/class/uio/uioX/name` 和 `/sys/class/uio/uioX/maps/map0/addr` 核对节点。
+
+用户态映射的核心代码形态：
+
+```c
+#include <fcntl.h>
+#include <stdint.h>
+#include <sys/mman.h>
+#include <unistd.h>
+
+int fd = open("/dev/uio0", O_RDWR | O_SYNC);
+volatile uint32_t *regs = mmap(NULL, 0x1000, PROT_READ | PROT_WRITE,
+                               MAP_SHARED, fd, 0);
+uint32_t id = regs[0x000 / 4];        /* 0x52563634 */
+regs[0x014 / 4] = 0x12345678;        /* BOOT_ADDR 测试写 */
+uint32_t boot = regs[0x014 / 4];     /* 读回应为 0x12345678 */
+```
+
+UIO 节点顺序由设备树枚举结果决定；实际操作前用 `/sys/class/uio/uioX/maps/map0/addr` 确认 `0xA0000000` 对应哪个 `uioX`，不要只凭 `/dev/uio0` 的编号判断。
+
+## 5. 验收检查
+
+- [ ] `devmem` 或 UIO 能读到 ID=`0x52563634`、VERSION=`0x00010000`。
+- [ ] RV64 #0 和 RV64 #1 两个 4KB 窗口均无总线错误。
+- [ ] BOOT_ADDR、MAILBOX0..3 写入后能正确读回。
+- [ ] 写只读/未映射地址不导致挂死或异常。
+- [ ] 后续接入 RV64 后，再验证 STATUS、PC、CONTROL 和 IRQ。

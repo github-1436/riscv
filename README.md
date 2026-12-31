@@ -22,6 +22,7 @@ riscv/
 ├── 项目需求/
 │   └── 需求文档.md                 # V1 项目需求基线
 ├── rtl/
+│   ├── README.md                  # RTL 模块功能与集成说明
 │   ├── rv64_axil_regs.sv          # 单核 AXI4-Lite 控制/状态/邮箱寄存器块
 │   └── rv64_axil_pair_top.sv      # 双实例例化/综合用顶层
 ├── sim/
@@ -138,6 +139,7 @@ riscv/
 ## 文档入口
 
 - [项目需求文档](项目需求/需求文档.md)：V1 目标、C 套餐硬件资源、AXI4-Lite 寄存器定义、双核架构、存储与缓存策略、验收标准、风险与待确认项。
+- [RTL 模块说明](rtl/README.md)：每个 RTL 模块的功能、寄存器、端口方向、集成状态和验证。
 - [AGENTS.md](AGENTS.md)：DSH 工作区指令，记录已定约束、编码规范、下一步和禁止事项。
 - [docs/HANDOFF.md](docs/HANDOFF.md)：当前进度、架构、风险和跨设备接续方法。
 - [docs/VIVADO.md](docs/VIVADO.md)：Vivado 2020.2 工程生成方法、当前工程内容和已知告警。

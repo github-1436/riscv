@@ -29,7 +29,7 @@
 //   软核 -> 寄存器模块：core_pc_i, core_status_i, irq_set_i
 //   寄存器模块 -> 软核：core_start_o, core_halt_o, core_reset_o,
 //                       boot_addr_o, mailbox0_o..mailbox3_o, irq_o
-//// 实现说明：
+// 实现说明：
 // - 该模块是小型 AXI4-Lite 从设备，不是 RV64 的指令/数据存储总线；
 //   真正的软核和 TCM 位于本寄存器模块之外。
 // - AXI4-Lite 不要求 AW 和 W 在同一时钟周期到达；本模块分别捕获两个通道，

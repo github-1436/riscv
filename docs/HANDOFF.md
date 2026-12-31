@@ -30,6 +30,7 @@
 尚未开始/尚未集成：
 
 - RV64 核选型与单核综合。
+- 共享 mailbox 当前只用 simple dual-port BRAM 的写口/读口服务 PS，两个 BRAM 端口都已被占用；后续接入 RV64 #0/#1 前必须重构为 true dual-port，并把 PS AXI4-Lite 读、写通道汇聚到共享端口后做端口仲裁。
 - 两个 RV64 实际 RTL 接入、启动和复位链路。
 - PS Linux/UIO 驱动和 AXI4-Lite 访问程序。
 - RV64 #0/#1 共享 mailbox 访问端口、端口仲裁、doorbell/IRQ、四 CPU 通信协议，以及 per-core `MAILBOX[0..3]` 移除迁移。

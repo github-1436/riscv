@@ -150,3 +150,5 @@ Hold WHS = -0.059 ns（仅综合阶段估算，50 failing endpoints）
 - hardware doorbell/中断（如 V1 后续需要）。
 
 在这些功能加入前，共享 mailbox 只能由 PS 侧 AXI4-Lite 测试/使用，不能把它当作已完成的四 CPU 通信硬件。
+
+> 实现差距：当前 PS-only 版本使用 simple dual-port BRAM（A 口写、B 口读），PS AXI4-Lite 的读、写各占一个 BRAM 端口，因此**没有剩余 BRAM 端口**直接接入 RV64。需求 4.4 的最终“PS 与 RV64 #0 共享一个 BRAM 端口、RV64 #1 使用另一个端口”方案，需要先改成 true dual-port BRAM，并把 PS 的读/写通道通过仲裁器汇聚到一个端口，再接 RV64 #0。该重构、RV64 访问端口和端口仲裁尚未实现。

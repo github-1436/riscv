@@ -57,6 +57,7 @@
 - 当前只实现 PS 侧 AXI4-Lite 访问；RV64 #0/#1 访问端口、PS/RV64#0 端口仲裁、doorbell/IRQ 尚未实现，必须在接入 RV64 前补上。
 - 测试平台：`sim/tb_rv64_shared_mailbox.sv`；xsim 输出 `SHARED_MAILBOX_PASS`，覆盖 538 次写/521 次读、16 个地址槽、字节选通、B/R 反压和同周期同地址读写（READ_FIRST 返回旧值）。
 - `rv64_axil_regs` 的 per-core `MAILBOX[0..3]` 仍是过渡实现；共享 mailbox 全部接入后移除并更新 IP、测试和文档。
+- 当前 `rv64_shared_mailbox` 为 PS-only simple dual-port 实现：A 写口、B 读口都给了 PS AXI4-Lite；此时不能再直接挂 RV64。后续实现 4.4 节的三主机方案前，必须先改成 true dual-port，并把 PS 的读、写通道仲裁到共享 BRAM 端口。
 
 ## 不做的内容
 

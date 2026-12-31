@@ -1,0 +1,10 @@
+# Generated build artifacts
+build/
+.Xil/
+*.jou
+*.log
+*.str
+*.wdb
+
+# Local DSH/session data must never be committed
+.dsh/

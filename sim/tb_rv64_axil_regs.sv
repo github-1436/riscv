@@ -1,5 +1,10 @@
 `timescale 1ns/1ps
 
+// Self-checking AXI4-Lite master testbench for rv64_axil_regs.
+// It drives only the slave-side AXI4-Lite interface and observes the core-side
+// status/PC/IRQ inputs, so a pass means the register block behaves correctly
+// independently of any real RV64 core implementation. All checks increment
+// "errors"; the test ends with $fatal unless every check passed.
 module tb_rv64_axil_regs;
 
     logic        clk;
@@ -91,9 +96,13 @@ module tb_rv64_axil_regs;
         .irq_o         (irq_o)
     );
 
+    // 10 ns period = 100 MHz, matching the PL clock target in the project.
     initial clk = 1'b0;
     always #5 clk = ~clk;
 
+    // Compare a full 32-bit value and print a readable PASS/FAIL line. These
+    // helpers deliberately continue after a failure so one simulation run
+    // reports as many broken register behaviors as possible.
     task automatic expect32(
         input string       name,
         input logic [31:0] got,
@@ -124,6 +133,13 @@ module tb_rv64_axil_regs;
         end
     endtask
 
+    // Perform one complete AXI4-Lite write transaction.
+    //   aw_delay / w_delay: number of extra clock cycles before that channel
+    //   asserts VALID. Both values default to 0 for the normal case, but the
+    //   test calls this task with asymmetric delays to verify that the slave
+    //   captures AW and W independently.
+    // BREADY is held high while waiting for BVALID. The task also checks that
+    // BRESP is OKAY, so every write implicitly verifies a well-formed response.
     task automatic axil_write(
         input logic [11:0] addr,
         input logic [31:0] data,
@@ -169,6 +185,8 @@ module tb_rv64_axil_regs;
         end
     endtask
 
+    // Perform one complete AXI4-Lite read. RDATA is sampled while RVALID is
+    // high and before the RREADY handshake consumes it; RRESP must be OKAY.
     task automatic axil_read(
         input logic [11:0] addr,
         output logic [31:0] data
@@ -201,6 +219,10 @@ module tb_rv64_axil_regs;
         end
     endtask
 
+    // Main stimulus. Keep the reset asserted for several cycles so every
+    // register and AXI response flop has a defined reset value, then bring the
+    // slave out of reset at a falling edge to avoid a same-edge race between
+    // the DUT and the testbench stimulus in simulation.
     initial begin
         resetn = 1'b0;
         awaddr = 12'h000;
@@ -219,10 +241,14 @@ module tb_rv64_axil_regs;
         irq_set_i = 32'h0000_0000;
         errors = 0;
 
+        // Release reset away from the active clock edge after all flops have
+        // seen several reset cycles.
         repeat (5) @(posedge clk);
         @(negedge clk);
         resetn = 1'b1;
 
+        // Phase 1: hard-coded identity and read-only protection. A write to ID
+        // or VERSION must complete on AXI but leave the parameter value intact.
         // ID / VERSION and read-only behavior.
         axil_read(ADDR_ID, rd);
         expect32("ID", rd, 32'h5256_3634);
@@ -249,6 +275,8 @@ module tb_rv64_axil_regs;
         axil_read(ADDR_PC, rd);
         expect32("PC after write (RO)", rd, 32'h8000_0000);
 
+        // Phase 3: CONTROL is software-write/control-side-read. Check all three
+        // implemented bits, then verify the upper (reserved) bits read as zero.
         // CONTROL bit fields and outputs.
         axil_write(ADDR_CONTROL, 32'h0000_0007, 4'hF, 0, 0);
         axil_read(ADDR_CONTROL, rd);
@@ -291,6 +319,9 @@ module tb_rv64_axil_regs;
         expect32("mailbox2_o", mailbox2_o, 32'h3333_3333);
         expect32("mailbox3_o", mailbox3_o, 32'h4444_4444);
 
+        // Phase 6: the AXI4-Lite spec does not require AWVALID and WVALID to be
+        // simultaneous. Exercise both orderings to catch any slave that uses
+        // only the current-cycle inputs instead of holding the first channel.
         // AW and W channels may arrive in different cycles.
         axil_write(ADDR_BOOT_ADDR, 32'hCAFE_BABE, 4'hF, 0, 3);
         axil_read(ADDR_BOOT_ADDR, rd);
@@ -331,6 +362,7 @@ module tb_rv64_axil_regs;
         expect32("unmapped read", rd, 32'h0000_0000);
         axil_write(12'h100, 32'hFFFF_FFFF, 4'hF, 0, 0);
 
+        // A non-zero error count fails the simulation so CI/make can detect it.
         if (errors == 0) begin
             $display("AXIL_REGS_TEST_PASS");
             $finish;

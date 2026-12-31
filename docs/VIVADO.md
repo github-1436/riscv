@@ -95,8 +95,43 @@ RV64 软核尚未接入；两个寄存器 IP 的 `core_pc_i`、`core_status_i`�
 
 本机报告（不提交）：`build/vivado/axil_pair_synth/axil_pair_utilization.rpt`、`axil_pair_timing_summary.rpt`。
 
-注意：本次只运行了 RTL 综合，没有运行实现、布线或 bitstream 生成；synthesis 阶段的 hold 估计值不能代表最终签核结果。
+注意：本节的综合结果仅用于 RTL 例化检查；正式的后布线时序签核见“主工程实现与后布线时序”一节。
 
+## 主工程实现与后布线时序
+
+实现/时序脚本：[scripts/vivado/impl_riscv_2cg.tcl](../scripts/vivado/impl_riscv_2cg.tcl)
+
+```powershell
+& 'D:\Xilinx\Vivado\2020.2\bin\vivado.bat' -mode batch -source scripts\vivado\impl_riscv_2cg.tcl
+```
+
+该脚本打开 `build/vivado/riscv_2cg/riscv_2cg.xpr`，运行综合、opt/place/route（停在 `route_design`，不生成 bitstream），输出后布线时序和资源报告。已得到的结果：
+
+| 检查项 | 结果 |
+|---|---:|
+| 实现状态 | `route_design Complete!` |
+| Setup WNS / TNS | +6.829 ns / 0.000 ns |
+| Setup failing / total endpoints | 0 / 3548 |
+| Hold WHS / THS | +0.005 ns / 0.000 ns |
+| Hold failing / total endpoints | 0 / 3548 |
+| Pulse width WPWS / TPWS | +3.500 ns / 0.000 ns |
+| Pulse width failing / total endpoints | 0 / 1513 |
+| 约束结论 | `All user specified timing constraints are met.` |
+| check_timing | 无未约束内部端点，无未约束输入/输出 |
+| 时钟交互 | `clk_pl_0 -> clk_pl_0`，Clean，WNS +6.83 ns |
+| 资源 | 992 LUT、1434 FF、0 BRAM、0 DSP |
+
+时钟为 PS `pl_clk0` 100 MHz。报告：
+
+```text
+build/vivado/riscv_2cg/timing_reports/timing_summary.rpt
+build/vivado/riscv_2cg/timing_reports/setup_paths.rpt
+build/vivado/riscv_2cg/timing_reports/hold_paths.rpt
+build/vivado/riscv_2cg/timing_reports/utilization.rpt
+build/vivado/riscv_2cg/timing_reports/clock_interaction.rpt
+```
+
+注意：上述时序签核针对主 PS + AXI4-Lite 工程。前面的 `rv64_axil_pair_top` 是仅综合的文本例化顶层，其 synthesis 阶段 hold 估算值不作为最终时序签核；它没有运行 implementation。
 ## 米联客预设说明
 
 `milianke8x2cg_zynq_cfg.tcl` 来自本机米联客 8X-2CG SDK 基础工程中的 PS 预设。该原始预设的 DDR 配置是 32-bit/1GB；对 C 套餐，本工程脚本在 `apply_preset` 后覆盖为 64-bit/2GB。原始预设文件本身不修改，方便对照和追溯。
@@ -113,4 +148,4 @@ RV64 软核尚未接入；两个寄存器 IP 的 `core_pc_i`、`core_status_i`�
 
 1. 选择 RV64 处理器核并进行单核综合。
 2. 将软核接入两个 `rv64_axil_regs` 实例的 core 侧端口。
-3. 综合/实现主 PS 工程，生成 bitstream/XSA，启动 PS Linux，验证 AXI4-Lite 寄存器窗口。
+3. 在已通过实现/布线时序的 PS 基础工程上生成 bitstream/XSA，启动 PS Linux，验证 AXI4-Lite 寄存器窗口。

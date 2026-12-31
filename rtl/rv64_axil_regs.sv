@@ -1,6 +1,7 @@
 `timescale 1ns/1ps
 
 // Per-core AXI4-Lite control and mailbox register block.
+//
 // Register map (32-bit data, 4 KB window):
 //   0x000 ID          RO  core identifier ("RV64" = 0x5256_3634)
 //   0x004 VERSION     RO  register interface version
@@ -11,7 +12,19 @@
 //   0x020..0x02C      RW  MAILBOX0..MAILBOX3
 //   0x030 IRQ_STATUS  RW1C, hardware events set bits through irq_set_i
 //   0x034 IRQ_ENABLE  RW  IRQ output is |(IRQ_STATUS & IRQ_ENABLE)
-// Unmapped offsets read as zero and ignore writes. Responses are always OKAY.
+//
+// Implementation notes:
+// - This block is a small AXI4-Lite slave; it is not the RV64 instruction or
+//   data memory bus. The actual core/TCM stays outside this register block.
+// - AXI4-Lite guarantees one address/data phase per channel, but it does not
+//   require AW and W to arrive in the same clock cycle. Each channel is captured
+//   into its own holding register and the write commits only when both exist.
+// - At most one write and one read are outstanding. This keeps the slave small,
+//   removes the need for a write skid buffer queue, and makes the response
+//   ordering predictable for the PS Linux driver.
+// - BRESP and RRESP are always OKAY. Writes to read-only or unmapped offsets
+//   are deliberately ignored instead of producing a bus fault; that is easier
+//   to diagnose from software while bringing up the system.
 module rv64_axil_regs #(
     parameter logic [31:0] CORE_ID = 32'h5256_3634,
     parameter logic [31:0] VERSION = 32'h0001_0000
@@ -51,6 +64,8 @@ module rv64_axil_regs #(
     output logic        irq_o
 );
 
+    // Word-aligned register offsets. Only s_axi_*addr[11:0] is decoded, so this
+    // block occupies exactly one 4 KB AXI4-Lite aperture.
     localparam logic [11:0] ADDR_ID         = 12'h000;
     localparam logic [11:0] ADDR_VERSION    = 12'h004;
     localparam logic [11:0] ADDR_CONTROL    = 12'h008;
@@ -64,6 +79,9 @@ module rv64_axil_regs #(
     localparam logic [11:0] ADDR_IRQ_STATUS = 12'h030;
     localparam logic [11:0] ADDR_IRQ_ENABLE = 12'h034;
 
+    // Write-path holding state. AW and W are captured independently and are
+    // committed together when both pending bits are set. The registered copies
+    // also let the design accept the two channels in either order.
     logic        aw_pending;
     logic        w_pending;
     logic [11:0] awaddr_q;
@@ -77,10 +95,13 @@ module rv64_axil_regs #(
     logic [31:0] irq_clear_mask;
     logic [31:0] control_next;
     logic [31:0] read_data;
-    logic        unused_prot;
+    logic        unused_prot;   // AXI protection bits are intentionally ignored
 
     integer i;
 
+    // Apply a 32-bit write data value according to WSTRB. Keeping byte merging
+    // in one helper makes every writable register follow the same rule and
+    // prevents accidental partial-word corruption from the PS side.
     function automatic logic [31:0] merge_strobes(
         input logic [31:0] old_value,
         input logic [31:0] new_value,
@@ -97,14 +118,24 @@ module rv64_axil_regs #(
         end
     endfunction
 
+    // AXIPROT is not used: the register block has no security/privilege state.
+    // XOR-reduction keeps the unused input from producing lint warnings.
     assign unused_prot = ^{s_axi_awprot, s_axi_arprot};
 
+    // Never accept a new address or data beat while a previous response is
+    // still pending. Once one channel has been captured, only the other channel
+    // remains ready until the write commits. This is the complete flow control
+    // for the one-outstanding write channel.
     assign s_axi_awready = !aw_pending && !s_axi_bvalid;
     assign s_axi_wready  = !w_pending  && !s_axi_bvalid;
     assign s_axi_bresp   = 2'b00;
+    // Read channel: ARREADY drops as soon as a read response is outstanding.
     assign s_axi_arready = !s_axi_rvalid;
     assign s_axi_rresp   = 2'b00;
 
+    // Core-side fields are level signals. START/HALT/RESET are written by PS
+    // software through CONTROL; the future RV64 wrapper consumes them. STATUS
+    // and PC travel in the opposite direction as read-only inputs.
     assign core_start_o = control_q[0];
     assign core_halt_o  = control_q[1];
     assign core_reset_o = control_q[2];
@@ -115,6 +146,9 @@ module rv64_axil_regs #(
     assign mailbox3_o   = mailbox_q[3];
     assign irq_o        = |(irq_status_q & irq_enable_q);
 
+    // Prepare the write data for CONTROL (only bits [2:0] are implemented) and
+    // compute the IRQ W1C mask. The clear mask is qualified with the actual write
+    // address; data for a different register must never clear interrupt bits.
     always_comb begin
         control_next = merge_strobes({29'b0, control_q}, wdata_q, wstrb_q);
 
@@ -127,6 +161,9 @@ module rv64_axil_regs #(
         end
     end
 
+    // Combinational read mux. The result is registered on the AR handshake so
+    // RDATA remains stable until the master asserts RREADY. Unimplemented
+    // offsets return zero instead of X.
     always_comb begin
         read_data = 32'h0000_0000;
         case (s_axi_araddr)
@@ -146,8 +183,12 @@ module rv64_axil_regs #(
         endcase
     end
 
+    // Main sequential block. Asynchronous active-low reset is used so the PS
+    // can hold the register block in reset even before the PL clock is running.
     always_ff @(posedge s_axi_aclk or negedge s_axi_aresetn) begin
         if (!s_axi_aresetn) begin
+            // Protocol state and all software-visible fields return to zero.
+            // The ID/VERSION constants are parameters and need no reset.
             aw_pending    <= 1'b0;
             w_pending     <= 1'b0;
             awaddr_q      <= 12'h000;
@@ -164,7 +205,10 @@ module rv64_axil_regs #(
                 mailbox_q[i] <= 32'h0000_0000;
             end
         end else begin
-            // Independent AW/W channel capture.
+            // Independent AW/W channel capture: the channel that arrives first
+            // is held here until the other channel is accepted. READY is
+            // deasserted by the corresponding pending bit, so an input can
+            // never overwrite an already-captured address or data word.
             if (s_axi_awvalid && s_axi_awready) begin
                 aw_pending <= 1'b1;
                 awaddr_q   <= s_axi_awaddr;
@@ -175,7 +219,11 @@ module rv64_axil_regs #(
                 wstrb_q   <= s_axi_wstrb;
             end
 
-            // Apply the write when both write address and write data are held.
+            // Commit the write only when both halves are present. RO addresses
+            // and unmapped offsets still complete with BVALID, but their data
+            // update is suppressed by the default branch. The pending flags are
+            // cleared together with the response generation to keep the next
+            // transaction independent from this one.
             if (aw_pending && w_pending) begin
                 case (awaddr_q)
                     ADDR_CONTROL:    control_q    <= control_next[2:0];
@@ -196,10 +244,16 @@ module rv64_axil_regs #(
                 s_axi_bvalid <= 1'b0;
             end
 
-            // Hardware events set IRQ bits; W1C clears them; set wins on a tie.
+            // IRQ_STATUS update: hardware events are level-sensitive inputs from
+            // the core, while software clears individual bits by writing ones.
+            // If set and clear occur in the same cycle, set wins so a new event
+            // is never lost while acknowledging an older one.
             irq_status_q <= (irq_status_q & ~irq_clear_mask) | irq_set_i;
 
-            // Read channel: accept one read, then hold data until RREADY.
+            // Read channel: sample read_data at the AR handshake and hold
+            // RDATA/RVALID stable until RREADY. Clearing RVALID and accepting a
+            // new AR in the same cycle is intentionally not supported (ARREADY
+            // is low while RVALID is high), which avoids a second outstanding read.
             if (s_axi_arvalid && s_axi_arready) begin
                 s_axi_rdata  <= read_data;
                 s_axi_rvalid <= 1'b1;

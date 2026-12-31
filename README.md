@@ -29,10 +29,11 @@ riscv/
     └── vivado/
         ├── create_project.tcl     # Vivado 2020.2 PS+AXI 工程生成脚本
         ├── synth_axil_pair.tcl    # 双实例例化综合脚本
+        ├── impl_riscv_2cg.tcl     # 主工程实现/布线/时序验证脚本
         └── milianke8x2cg_zynq_cfg.tcl  # 米联客 8X-2CG PS 预设
 ```
 
-当前进度：PS + AXI4-Lite 基础 Vivado 工程已生成；AXI4-Lite 寄存器模块已用 xsim 自检通过；双实例例化顶层已在 Vivado 2020.2 综合通过。RV64 软核、PS Linux/UIO 驱动和双核通信尚未实现。
+当前进度：PS + AXI4-Lite 基础 Vivado 工程已生成；AXI4-Lite 寄存器模块已用 xsim 自检通过；双实例例化顶层已在 Vivado 2020.2 综合通过；PS 主工程已完成实现/布线，后布线时序全部满足，但尚未生成 bitstream/XSA。RV64 软核、PS Linux/UIO 驱动和双核通信尚未实现。
 
 ## 已生成的工程
 
@@ -78,7 +79,7 @@ riscv/
 | `docs/` | 交接状态、Vivado 工程说明及后续设计/验收记录 | 已建立 |
 | `rtl/` | SystemVerilog RTL；AXI4-Lite 寄存器块、双实例例化顶层 | 已建立 |
 | `sim/` | SystemVerilog 测试平台与仿真 | 已建立 |
-| `scripts/vivado/` | Vivado 工程生成、例化综合脚本和 PS 预设 | 已建立 |
+| `scripts/vivado/` | Vivado 工程生成、例化综合、实现时序脚本和 PS 预设 | 已建立 |
 | `sw/ps/` | PS 端 Linux 驱动、UIO 访问程序和测试工具 | 规划 |
 | `sw/rv64/` | RV64 裸机/RTOS 示例程序 | 规划 |
 | `constraints/` | XDC 约束与板卡相关配置文件 | 已建立综合用时钟约束 |
@@ -96,6 +97,29 @@ riscv/
 
 报告位于本机 `build/vivado/axil_pair_synth/`（不提交），详细说明见 [docs/VIVADO.md](docs/VIVADO.md)。
 
+## 主工程时序验证
+
+对 PS + AXI4-Lite 主工程运行 Vivado 2020.2 综合、opt/place/route 后，后布线时序结果：
+
+| 检查项 | 结果 |
+|---|---:|
+| Setup WNS / TNS | +6.829 ns / 0.000 ns |
+| Setup failing / total endpoints | 0 / 3548 |
+| Hold WHS / THS | +0.005 ns / 0.000 ns |
+| Hold failing / total endpoints | 0 / 3548 |
+| Pulse width WPWS / TPWS | +3.500 ns / 0.000 ns |
+| Pulse width failing / total endpoints | 0 / 1513 |
+| 约束结论 | `All user specified timing constraints are met.` |
+| check_timing | 无未约束内部端点，无未约束输入/输出 |
+| 资源 | 992 LUT、1434 FF、0 BRAM、0 DSP |
+
+主时钟为 PS `pl_clk0` 100 MHz；时钟交互报告显示 `clk_pl_0 -> clk_pl_0` 为 Clean。实现运行到 `route_design`（`route_design Complete!`），但未生成 bitstream/XSA。
+
+时序报告位于本机 `build/vivado/riscv_2cg/timing_reports/`（不提交），重新运行：
+
+```powershell
+& 'D:\Xilinx\Vivado\2020.2\bin\vivado.bat' -mode batch -source scripts\vivado\impl_riscv_2cg.tcl
+```
 ## 文档入口
 
 - [项目需求文档](项目需求/需求文档.md)：V1 目标、C 套餐硬件资源、AXI4-Lite 寄存器定义、双核架构、存储与缓存策略、验收标准、风险与待确认项。

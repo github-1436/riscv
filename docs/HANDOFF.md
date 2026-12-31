@@ -16,17 +16,18 @@
 - 从本机米联客 8X-2CG SDK 基础工程提取 PS 预设，保存为 `scripts/vivado/milianke8x2cg_zynq_cfg.tcl`；目标板为 C 套餐，PS DDR 调整为 2GB/64-bit。
 - 用 `scripts/vivado/create_project.tcl` 生成 Vivado 2020.2 基础工程：`build/vivado/riscv_2cg/riscv_2cg.xpr`；Block Design 校验通过，目标已生成。
 - 新增双实例例化顶层 `rtl/rv64_axil_pair_top.sv`、约束 `constraints/rv64_axil_pair.xdc` 和综合脚本 `scripts/vivado/synth_axil_pair.tcl`；Vivado 2020.2 综合该顶层通过。
-- [docs/VIVADO.md](../docs/VIVADO.md) 记录工程生成指令、当前工程组成、例化综合结果和已知告警。
+- 主 PS 工程已运行 Vivado 2020.2 综合、opt/place/route（`route_design Complete!`）；后布线时序全部满足：Setup WNS +6.829ns、Hold WHS +0.005ns、Pulse WPWS +3.500ns，0 failing endpoints，无未约束端点。实现时序脚本为 `scripts/vivado/impl_riscv_2cg.tcl`。
+- [docs/VIVADO.md](../docs/VIVADO.md) 记录工程生成指令、当前工程组成、例化综合、后布线时序结果和已知告警。
 
 尚未开始/尚未集成：
 
-- 主 PS 工程的综合、实现、bitstream 生成与 XSA 导出。
+- bitstream 生成与 XSA 导出（综合、实现、布线已完成，时序通过）。
 - RV64 核选型与单核综合。
 - 两个 RV64 实际 RTL 接入、启动和复位链路。
 - PS Linux/UIO 驱动和 AXI4-Lite 访问程序。
 - 共享 BRAM/mailbox 和双核通信。
 - RV64 裸机/RTOS 示例程序。
-- 比特流生成、XSA 导出、PS Linux 启动和板级验证。
+- PS Linux 启动与板级验证。
 
 ## 2. 已确定的关键决策
 
@@ -92,12 +93,14 @@ PS Cortex-A53 (Linux)
 - 测试覆盖：复位后 ID/VERSION、只读保护、CONTROL 输出、BOOT_ADDR 字节选通、4 个邮箱寄存器、AW 先到/W 先到、IRQ 置位/W1C/屏蔽、未映射地址。
 - Vivado 2020.2 已成功重新生成 PS Block Design（Milianke 2021.1 生成脚本去除版本检查后，使用 2020.2 内置的 `zynq_ultra_ps_e:3.3`）。
 - Block Design 校验和目标生成成功；已知告警包括 AWUSER/ARUSER 宽度提示和自定义 IP 封装时“SystemVerilog top 未完全支持”的提示，均未阻塞生成。
-- 双实例例化顶层 `rv64_axil_pair_top` 使用 Vivado 2020.2 在 `xczu2cg-sfvc784-1-e` 上综合通过：0 errors/0 warnings；438 LUT、622 FF、0 BRAM、0 DSP；100MHz setup WNS +8.570ns；synthesis 阶段 hold WHS -0.057ns（尚未实现/布线，hold 需后续收敛）。
+- 双实例例化顶层 `rv64_axil_pair_top` 使用 Vivado 2020.2 在 `xczu2cg-sfvc784-1-e` 上综合通过：0 errors/0 warnings；438 LUT、622 FF、0 BRAM、0 DSP；100MHz setup WNS +8.570ns；synthesis 阶段 hold WHS -0.057ns（这是仅综合、未布局布线的估算值，不作为最终时序签核；主工程后布线时序另见下条）。
 - 综合报告位于本机 `build/vivado/axil_pair_synth/`（不提交）。
+- 主 PS + AXI4-Lite 工程 `riscv_2cg` 已完成实现/布线到 `route_design`；后布线时序满足：Setup WNS +6.829ns / TNS 0、Hold WHS +0.005ns / THS 0、Pulse WPWS +3.500ns / TPWS 0，0 failing endpoints，3548 setup/hold 端点全部通过；check_timing 无未约束内部端点、无未约束输入/输出；时钟交互 `clk_pl_0 -> clk_pl_0` 为 Clean。资源 992 LUT、1434 FF、0 BRAM、0 DSP。
+- 主工程时序报告位于本机 `build/vivado/riscv_2cg/timing_reports/`（不提交）。
 
 尚未运行：
 
-- 主 PS 工程的综合、实现、bitstream 生成、XSA 导出。
+- bitstream 生成、XSA 导出。
 - PS Linux 启动、UIO/devmem 访问、上板 AXI4-Lite 测试。
 
 ## 6. 主要风险
@@ -114,7 +117,7 @@ PS Cortex-A53 (Linux)
 1. 确定 RV64 处理器核的具体实现和配置，并记录选择理由。
 2. 先综合单个 RV64 核：记录 LUT/FF/BRAM/DSP、100 MHz 时序和最高可达频率。
 3. 将第一个软核控制/状态/PC/IRQ 端口接入 `rv64_axil_0`，完成本地 BRAM 裸机启动。
-4. 综合/实现主 PS 工程，生成 bitstream/XSA，启动 PS Linux，并通过 UIO 或 `/dev/mem` 验证寄存器窗口。
+4. 在已通过实现/布线时序的 PS 基础工程上生成 bitstream/XSA，启动 PS Linux，并通过 UIO 或 `/dev/mem` 验证寄存器窗口。
 5. 接入第二个 RV64，完成双核 ping-pong 和基础中断。
 6. 再考虑共享 BRAM/mailbox、数据通路和后续扩展；不要直接开始 NPU。
 

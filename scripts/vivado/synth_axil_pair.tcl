@@ -7,6 +7,8 @@ set script_dir [file dirname [file normalize [info script]]]
 set repo_root [file normalize [file join $script_dir .. ..]]
 set build_dir [file join $repo_root build vivado axil_pair_synth]
 
+# Rebuild this isolated synthesis project from scratch on every invocation so a
+# stale XPR or IP cache cannot hide a source-file change.
 file delete -force $build_dir
 file mkdir $build_dir
 
@@ -19,6 +21,9 @@ add_files -fileset constrs_1 -norecurse [file join $repo_root constraints rv64_a
 set_property top rv64_axil_pair_top [current_fileset]
 update_compile_order -fileset sources_1
 
+# Synthesize only. Implementation, routing and hold signoff are separate steps;
+# this run is intended to prove that the dual textual instance elaborates cleanly
+# and to measure the register block's logic footprint.
 launch_runs synth_1 -jobs 8
 wait_on_run synth_1
 set status [get_property STATUS [get_runs synth_1]]
@@ -28,6 +33,9 @@ if {$status ne "synth_design Complete!"} {
     exit 1
 }
 
+# Reports are generated under build/ and intentionally not committed. The XDC
+# defines a 100 MHz clock, but this standalone run does not constrain external
+# I/O or perform place-and-route, so its setup/hold numbers are informational.
 open_run synth_1
 report_utilization -file [file join $build_dir axil_pair_utilization.rpt]
 report_timing_summary -file [file join $build_dir axil_pair_timing_summary.rpt] -max_paths 3

@@ -29,7 +29,8 @@ proc fail {message} {
 if {![file exists $rtl_file]} { fail "missing RTL file $rtl_file" }
 if {![file exists $preset_file]} { fail "missing Milianke PS preset $preset_file" }
 
-# Remove only generated build outputs under build/vivado.
+# Remove only generated build outputs under build/vivado. No source, constraint
+# or vendor preset is touched, so the script can be rerun after changing RTL.
 file delete -force $project_dir
 file delete -force $ip_repo
 file delete -force [file join $build_root _ip_pkg_project]
@@ -37,7 +38,10 @@ file mkdir $build_root
 file mkdir $ip_repo
 
 # ---------------------------------------------------------------------------
-# 1. Package the AXI4-Lite register block as a Vivado IP
+# 1. Package the AXI4-Lite register block as a Vivado IP.
+#    Packaging is what turns the plain SV port names into an IP-XACT AXI4-Lite
+#    interface (s_axi) plus a 4KB address block. Without it IP Integrator cannot
+#    assign the block into the PS address map.
 # ---------------------------------------------------------------------------
 create_project -force _ip_pkg_project [file join $build_root _ip_pkg_project] -part $part
 add_files -norecurse $rtl_file
@@ -66,6 +70,10 @@ create_bd_design system
 source $preset_file
 
 set ps [create_bd_cell -type ip -vlnv xilinx.com:ip:zynq_ultra_ps_e:3.3 zynq_ultra_ps_e_0]
+# The vendor preset describes the 8X-2CG board family (its original DDR setting
+# is 32-bit/1GB). The overrides below adapt it to the user's C package and to the
+# PS-to-PL control path required by this project. Keep these overrides in one block so the
+# board-specific assumptions are easy to audit in the Vivado Tcl console.
 set ps_cfg [apply_preset $ps]
 set_property -dict $ps_cfg $ps
 
@@ -99,6 +107,9 @@ set one1 [create_bd_cell -type ip -vlnv xilinx.com:ip:xlconstant:1.1 one1]
 set_property -dict [list CONFIG.CONST_WIDTH {1} CONFIG.CONST_VAL {1}] $one1
 
 # Synchronize the PS active-low reset into the 100 MHz PL AXI clock domain.
+# PS pl_resetn0 is an asynchronous reset relative to the PL clock; driving AXI
+# reset pins directly would trigger BD critical warnings and poor recovery timing.
+# proc_sys_reset gives a clock-synchronous peripheral reset for all AXI blocks.
 set rst [create_bd_cell -type ip -vlnv xilinx.com:ip:proc_sys_reset:5.0 proc_sys_reset_0]
 
 # AXI master path: PS GP0 (maps to M_AXI_HPM0_FPD in this IP) -> interconnect -> two slaves.
@@ -129,7 +140,9 @@ connect_bd_net [get_bd_pins zero32/dout] \
     [get_bd_pins rv64_axil_1/core_pc_i] [get_bd_pins rv64_axil_1/core_status_i] \
     [get_bd_pins rv64_axil_1/irq_set_i]
 
-# Control windows for the two future RV64 cores.
+# Control windows for the two future RV64 cores. The PS HPM0_FPD aperture is
+# 0xA000_0000..0xAFFF_FFFF on this setup; assigning at 0x4000_0000 is rejected by
+# the PS address-space apertures. Each window is one 4KB AXI4-Lite register page.
 assign_bd_address -target_address_space [get_bd_addr_spaces zynq_ultra_ps_e_0/Data] \
     [get_bd_addr_segs rv64_axil_0/s_axi/reg0] -offset 0xA0000000 -range 0x00001000
 assign_bd_address -target_address_space [get_bd_addr_spaces zynq_ultra_ps_e_0/Data] \
@@ -139,7 +152,10 @@ validate_bd_design
 save_bd_design
 
 # ---------------------------------------------------------------------------
-# 4. Generate the HDL wrapper and output products
+# 4. Generate the HDL wrapper and output products. The wrapper is produced under
+#    the .gen directory by make_wrapper; generate_target expands all PS/AXI/IP
+#    output products needed by simulation and implementation.
+# ---------------------------------------------------------------------------
 # ---------------------------------------------------------------------------
 make_wrapper -files [get_files system.bd] -top
 set wrapper_file [file join $project_dir "${project_name}.gen" sources_1 bd system hdl system_wrapper.v]

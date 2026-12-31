@@ -4,6 +4,12 @@
 // Each "sN_axi_*" port is an AXI4-Lite slave window for one RV64 core.
 // Core-side inputs/outputs are exposed so the future RV64 core wrappers can be
 // connected without changing the AXI4-Lite register semantics.
+//
+// This is a textual-instantiation wrapper for RTL elaboration/synthesis checks.
+// The main PS project uses the same register block as a packaged IP and connects
+// the two instances through AXI Interconnect instead of these top-level ports.
+// The CORE_ID parameters are deliberately different so software can tell the
+// two register banks apart when bringing up two cores.
 module rv64_axil_pair_top (
     input  logic        clk,
     input  logic        resetn,
@@ -79,6 +85,8 @@ module rv64_axil_pair_top (
     output logic        core1_irq_o
 );
 
+    // Core 0 register window. Only the START/HALT/RESET bits, mailbox values,
+    // and IRQ outputs cross into this future soft-core wrapper.
     rv64_axil_regs #(
         .CORE_ID (32'h5256_3634),
         .VERSION (32'h0001_0000)
@@ -118,6 +126,8 @@ module rv64_axil_pair_top (
         .irq_o         (core0_irq_o)
     );
 
+    // Core 1 register window. It uses its own AXI4-Lite slave ports and core-
+    // side signals; there is no shared state with core 0 in this block.
     rv64_axil_regs #(
         .CORE_ID (32'h5256_3635),
         .VERSION (32'h0001_0000)

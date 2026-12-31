@@ -8,7 +8,7 @@
 - `rtl/rv64_axil_regs.sv` 已通过 xsim 自检测试（ID/版本、读写、字节选通、AW/W 分离、邮箱、IRQ、W1C）。
 - 已生成 PS + AXI Interconnect + 两个 AXI4-Lite 控制窗口的 Vivado 工程：`build/vivado/riscv_2cg/riscv_2cg.xpr`（生成物，不提交）。
 - 已生成双实例例化顶层 `rtl/rv64_axil_pair_top.sv` 和综合脚本；Vivado 2020.2 综合通过（0 errors、0 warnings；438 LUT、622 FF、0 BRAM、0 DSP；100MHz setup WNS +8.570ns；synthesis 阶段 hold -0.057ns 待实现阶段收敛）。
-- 主 PS 工程目前只完成 Block Design 校验和目标生成，尚未综合/实现/生成 bitstream。
+- 主 PS 工程已完成综合、opt/place/route；后布线时序全部满足（Setup WNS +6.829ns、Hold WHS +0.005ns、Pulse WPWS +3.500ns，0 failing endpoints，无未约束端点）；尚未生成 bitstream/XSA。
 - RV64 软核尚未选型/接入；PS Linux/UIO 驱动、共享 BRAM、双核通信和 RV64 固件尚未实现。
 - V1 不集成 NPU，也不集成 OpenNPU 完整 IP。
 

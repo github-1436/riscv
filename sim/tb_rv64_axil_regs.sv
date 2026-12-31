@@ -131,7 +131,8 @@ module tb_rv64_axil_regs;
         end
     endtask
 
-    // 完成一次 AXI4-Lite 写事务。
+    // 完成一次 AXI4-Lite 写事务。本测试平台扮演 AXI4-Lite 主机，DUT 是从机；
+    // AWADDR/AWVALID/AWPROT 由本测试平台驱动到 DUT，AWREADY 由 DUT 返回。
     //   aw_delay / w_delay：对应通道在拉高 VALID 前额外等待的时钟周期数。
     //   正常情况下两者均为 0；测试会故意传入不对称的延迟，以验证从设备能够
     //   独立捕获先到达的 AW 或 W 通道。

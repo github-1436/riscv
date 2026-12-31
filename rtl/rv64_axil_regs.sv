@@ -13,7 +13,14 @@
 //   0x030 IRQ_STATUS  写 1 清除；硬件事件通过 irq_set_i 置位
 //   0x034 IRQ_ENABLE  读写  中断输出为 |(IRQ_STATUS & IRQ_ENABLE)
 //
-// 实现说明：
+// AXI4-Lite 通道方向（本模块为从机 / Slave）：
+//   - AW 写地址：主机 -> 从机。AWADDR、AWPROT、AWVALID 都由主机驱动，
+//     AWREADY 由从机返回主机；因此 AW 地址请求不是从机发起的。
+//   - W 写数据：主机 -> 从机；WREADY 由从机返回。
+//   - B 写响应：从机 -> 主机。
+//   - AR 读地址：主机 -> 从机；ARREADY 由从机返回。
+//   - R 读数据：从机 -> 主机。
+//// 实现说明：
 // - 该模块是小型 AXI4-Lite 从设备，不是 RV64 的指令/数据存储总线；
 //   真正的软核和 TCM 位于本寄存器模块之外。
 // - AXI4-Lite 不要求 AW 和 W 在同一时钟周期到达；本模块分别捕获两个通道，
@@ -28,6 +35,8 @@ module rv64_axil_regs #(
 ) (
     input  logic        s_axi_aclk,
     input  logic        s_axi_aresetn,
+    // AXI4-Lite 从机接口。AW 是主机的写地址通道：AWADDR/AWPROT/AWVALID
+    // 均由主机输入到本从机，AWREADY 由本从机输出回主机。
     input  logic [11:0] s_axi_awaddr,
     input  logic [2:0]  s_axi_awprot,
     input  logic        s_axi_awvalid,

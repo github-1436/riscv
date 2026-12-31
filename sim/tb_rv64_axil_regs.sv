@@ -4,6 +4,10 @@
 // 它只驱动 AXI4-Lite 从接口并观察 core 侧的 status/PC/IRQ 输入，因此测试通过
 // 表示寄存器模块本身行为正确，不依赖真实 RV64 软核实现。每个检查都会累加
 // "errors"；只有全部检查通过，仿真才正常结束，否则调用 $fatal 报错。
+// AXI 信号方向（主机 = 测试平台，从机 = DUT rv64_axil_regs）：
+//   主机 -> 从机：AWADDR/AWPROT/AWVALID、WDATA/WSTRB/WVALID、BREADY、
+//                 ARADDR/ARPROT/ARVALID、RREADY
+//   从机 -> 主机：AWREADY、WREADY、BVALID/BRESP、ARREADY、RVALID/RDATA/RRESP
 module tb_rv64_axil_regs;
 
     logic        clk;

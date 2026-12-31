@@ -15,7 +15,8 @@ riscv/
 ├── .gitignore                     # 构建产物与本地 DSH 数据忽略规则
 ├── docs/
 │   ├── HANDOFF.md                 # 项目交接状态与跨设备接续说明
-│   └── VIVADO.md                  # Vivado 2020.2 工程生成与当前工程说明
+│   ├── VIVADO.md                  # Vivado 2020.2 工程生成与当前工程说明
+│   └── 3-2-03_米联客2022版AXI4总线专题.pdf  # 米联客 AXI4 总线参考资料
 ├── 项目需求/
 │   └── 需求文档.md                 # V1 项目需求基线
 ├── rtl/
@@ -126,6 +127,7 @@ riscv/
 - [AGENTS.md](AGENTS.md)：DSH 工作区指令，记录已定约束、编码规范、下一步和禁止事项。
 - [docs/HANDOFF.md](docs/HANDOFF.md)：当前进度、架构、风险和跨设备接续方法。
 - [docs/VIVADO.md](docs/VIVADO.md)：Vivado 2020.2 工程生成方法、当前工程内容和已知告警。
+- [AXI4 总线专题 PDF](docs/3-2-03_米联客2022版AXI4总线专题.pdf)：米联客 2022 版 AXI4 总线参考资料。
 
 ## 工程约定
 

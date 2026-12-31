@@ -132,6 +132,19 @@ build/vivado/riscv_2cg/timing_reports/clock_interaction.rpt
 ```
 
 注意：上述时序签核针对主 PS + AXI4-Lite 工程。前面的 `rv64_axil_pair_top` 是仅综合的文本例化顶层，其 synthesis 阶段 hold 估算值不作为最终时序签核；它没有运行 implementation。
+## AXI4-Lite 信号方向
+
+主 PS/AXI Interconnect 是 AXI4-Lite 主机，`rv64_axil_0` / `rv64_axil_1` 中的 `rv64_axil_regs` 是从机。每个实例的端口方向如下：
+
+| 通道 | 主机 → 从机（模块输入） | 从机 → 主机（模块输出） |
+|---|---|---|
+| AW 写地址 | `s_axi_awaddr`、`s_axi_awprot`、`s_axi_awvalid` | `s_axi_awready` |
+| W 写数据 | `s_axi_wdata`、`s_axi_wstrb`、`s_axi_wvalid` | `s_axi_wready` |
+| B 写响应 | `s_axi_bready` | `s_axi_bvalid`、`s_axi_bresp` |
+| AR 读地址 | `s_axi_araddr`、`s_axi_arprot`、`s_axi_arvalid` | `s_axi_arready` |
+| R 读数据 | `s_axi_rready` | `s_axi_rvalid`、`s_axi_rdata`、`s_axi_rresp` |
+
+注意 AW 写地址通道中，`AWADDR/AWPROT/AWVALID` 是从主机到从机的请求，`AWREADY` 是从从机返回主机；不能把整组 AW 都当作同一方向。`s_axi_aclk`、`s_axi_aresetn` 由系统提供，也不是 AXI 请求/响应方向的一部分。
 ## 米联客预设说明
 
 `milianke8x2cg_zynq_cfg.tcl` 来自本机米联客 8X-2CG SDK 基础工程中的 PS 预设。该原始预设的 DDR 配置是 32-bit/1GB；对 C 套餐，本工程脚本在 `apply_preset` 后覆盖为 64-bit/2GB。原始预设文件本身不修改，方便对照和追溯。

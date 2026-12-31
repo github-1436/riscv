@@ -13,7 +13,23 @@
 //   0x030 IRQ_STATUS  写 1 清除；硬件事件通过 irq_set_i 置位
 //   0x034 IRQ_ENABLE  读写  中断输出为 |(IRQ_STATUS & IRQ_ENABLE)
 //
-// 实现说明：
+// AXI4-Lite 从机接口信号方向（主机 = PS/AXI 互连，从机 = 本模块）：
+//   主机 -> 从机（本模块输入）：
+//     s_axi_awaddr, s_axi_awprot, s_axi_awvalid,
+//     s_axi_wdata, s_axi_wstrb, s_axi_wvalid, s_axi_bready,
+//     s_axi_araddr, s_axi_arprot, s_axi_arvalid, s_axi_rready
+//   从机 -> 主机（本模块输出）：
+//     s_axi_awready, s_axi_wready,
+//     s_axi_bresp, s_axi_bvalid,
+//     s_axi_arready,
+//     s_axi_rdata, s_axi_rresp, s_axi_rvalid
+//   时钟 s_axi_aclk 和复位 s_axi_aresetn 由系统输入，不属于读写请求通道方向。
+//
+// core 侧信号方向（相对本寄存器模块，不是 AXI 主从关系）：
+//   软核 -> 寄存器模块：core_pc_i, core_status_i, irq_set_i
+//   寄存器模块 -> 软核：core_start_o, core_halt_o, core_reset_o,
+//                       boot_addr_o, mailbox0_o..mailbox3_o, irq_o
+//// 实现说明：
 // - 该模块是小型 AXI4-Lite 从设备，不是 RV64 的指令/数据存储总线；
 //   真正的软核和 TCM 位于本寄存器模块之外。
 // - AXI4-Lite 不要求 AW 和 W 在同一时钟周期到达；本模块分别捕获两个通道，

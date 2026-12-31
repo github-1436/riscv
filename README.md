@@ -19,16 +19,20 @@ riscv/
 ├── 项目需求/
 │   └── 需求文档.md                 # V1 项目需求基线
 ├── rtl/
-│   └── rv64_axil_regs.sv          # 单核 AXI4-Lite 控制/状态/邮箱寄存器块
+│   ├── rv64_axil_regs.sv          # 单核 AXI4-Lite 控制/状态/邮箱寄存器块
+│   └── rv64_axil_pair_top.sv      # 双实例例化/综合用顶层
 ├── sim/
 │   └── tb_rv64_axil_regs.sv       # AXI4-Lite 寄存器自检测试平台
+├── constraints/
+│   └── rv64_axil_pair.xdc         # 双实例综合用 100MHz 时钟约束
 └── scripts/
     └── vivado/
-        ├── create_project.tcl     # Vivado 2020.2 工程生成脚本
+        ├── create_project.tcl     # Vivado 2020.2 PS+AXI 工程生成脚本
+        ├── synth_axil_pair.tcl    # 双实例例化综合脚本
         └── milianke8x2cg_zynq_cfg.tcl  # 米联客 8X-2CG PS 预设
 ```
 
-当前进度：PS + AXI4-Lite 基础 Vivado 工程已生成，AXI4-Lite 寄存器模块已用 xsim 自检通过；RV64 软核、PS Linux/UIO 驱动和双核通信尚未实现。
+当前进度：PS + AXI4-Lite 基础 Vivado 工程已生成；AXI4-Lite 寄存器模块已用 xsim 自检通过；双实例例化顶层已在 Vivado 2020.2 综合通过。RV64 软核、PS Linux/UIO 驱动和双核通信尚未实现。
 
 ## 已生成的工程
 
@@ -53,19 +57,16 @@ RV64 #1 控制窗口：0xA000_1000 - 0xA000_1FFF
 
 详细说明见 [docs/VIVADO.md](docs/VIVADO.md)。
 
-## 规划目录结构
+## 后续规划目录
 
 ```text
 riscv/
-├── sw/
-│   ├── ps/                        # PS Linux 驱动、UIO 程序和测试工具
-│   └── rv64/                      # RV64 裸机/RTOS 示例程序
-├── constraints/                   # XDC 约束和板卡相关配置
-├── docs/                          # 后续架构、寄存器、时序、测试与验收报告
-└── build/                         # Vivado/xsim 生成物，不纳入 Git
+└── sw/
+    ├── ps/                        # PS Linux 驱动、UIO 程序和测试工具
+    └── rv64/                      # RV64 裸机/RTOS 示例程序
 ```
 
-说明：`sw/` 和 `constraints/` 尚未创建；Vivado 工程生成物位于 `build/`，由脚本重新生成。
+说明：`sw/` 尚未创建；Vivado/xsim 生成物位于 `build/`，由脚本重新生成，不纳入 Git。
 
 ## 目录职责
 
@@ -75,13 +76,25 @@ riscv/
 | `AGENTS.md` | 供 DSH 自动读取的项目约束、范围和工作方式 | 已建立 |
 | `项目需求/` | 记录项目需求、范围、接口、验收标准和待确认项 | 已建立 |
 | `docs/` | 交接状态、Vivado 工程说明及后续设计/验收记录 | 已建立 |
-| `rtl/` | SystemVerilog RTL；当前为 AXI4-Lite 寄存器块 | 已开始 |
-| `sim/` | SystemVerilog 测试平台与仿真 | 已开始 |
-| `scripts/vivado/` | Vivado 工程生成脚本和 PS 预设 | 已建立 |
+| `rtl/` | SystemVerilog RTL；AXI4-Lite 寄存器块、双实例例化顶层 | 已建立 |
+| `sim/` | SystemVerilog 测试平台与仿真 | 已建立 |
+| `scripts/vivado/` | Vivado 工程生成、例化综合脚本和 PS 预设 | 已建立 |
 | `sw/ps/` | PS 端 Linux 驱动、UIO 访问程序和测试工具 | 规划 |
 | `sw/rv64/` | RV64 裸机/RTOS 示例程序 | 规划 |
-| `constraints/` | XDC 约束与板卡相关配置文件 | 规划 |
+| `constraints/` | XDC 约束与板卡相关配置文件 | 已建立综合用时钟约束 |
 | `build/` | Vivado/xsim 生成物 | 本机生成，不提交 |
+
+## 例化与综合
+
+双实例例化顶层 `rtl/rv64_axil_pair_top.sv` 已用 Vivado 2020.2 在 `xczu2cg-sfvc784-1-e` 上完成综合检查（0 errors、0 warnings）：438 LUT、622 FF、0 BRAM、0 DSP；100MHz setup WNS +8.570ns。综合阶段的 hold 估计为 -0.057ns，需要在后续实现/布线阶段确认。
+
+综合命令：
+
+```powershell
+& 'D:\Xilinx\Vivado\2020.2\bin\vivado.bat' -mode batch -source scripts\vivado\synth_axil_pair.tcl
+```
+
+报告位于本机 `build/vivado/axil_pair_synth/`（不提交），详细说明见 [docs/VIVADO.md](docs/VIVADO.md)。
 
 ## 文档入口
 

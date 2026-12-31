@@ -7,6 +7,8 @@
 - 需求与方案已形成；Vivado 2020.2 基础工程、AXI4-Lite 寄存器模块和自检测试平台已建立。
 - `rtl/rv64_axil_regs.sv` 已通过 xsim 自检测试（ID/版本、读写、字节选通、AW/W 分离、邮箱、IRQ、W1C）。
 - 已生成 PS + AXI Interconnect + 两个 AXI4-Lite 控制窗口的 Vivado 工程：`build/vivado/riscv_2cg/riscv_2cg.xpr`（生成物，不提交）。
+- 已生成双实例例化顶层 `rtl/rv64_axil_pair_top.sv` 和综合脚本；Vivado 2020.2 综合通过（0 errors、0 warnings；438 LUT、622 FF、0 BRAM、0 DSP；100MHz setup WNS +8.570ns；synthesis 阶段 hold -0.057ns 待实现阶段收敛）。
+- 主 PS 工程目前只完成 Block Design 校验和目标生成，尚未综合/实现/生成 bitstream。
 - RV64 软核尚未选型/接入；PS Linux/UIO 驱动、共享 BRAM、双核通信和 RV64 固件尚未实现。
 - V1 不集成 NPU，也不集成 OpenNPU 完整 IP。
 
@@ -57,6 +59,7 @@
 - 修改架构、接口、资源或范围前，先阅读并更新 [项目需求/需求文档.md](项目需求/需求文档.md)。
 - 做出阶段性决策或完成里程碑后，更新 [docs/HANDOFF.md](docs/HANDOFF.md)。
 - RTL、仿真、PS 端软件、RV64 软件分别放入 `rtl/`、`sim/`、`sw/ps/`、`sw/rv64/`；约束和脚本放入 `constraints/`、`scripts/`。
+- 例化综合检查可运行 `scripts/vivado/synth_axil_pair.tcl`；报告在本机 `build/vivado/axil_pair_synth/`，不提交。
 - 不提交 Vivado/Vitis 的 `build/`、比特流、日志和临时文件；重新生成工程用 `scripts/vivado/create_project.tcl`。
 - 米联客参考工程来源是用户本机的 `D:\私人\Milianke8X-2CG`；不要把该目录整包提交进仓库，只提交有明确用途的预设/脚本。
 - 不提交 `~/.dsh`、会话缓存、凭据或任何 API 密钥；跨设备接续使用本文件、交接文档和仓库内容，不依赖聊天缓存。

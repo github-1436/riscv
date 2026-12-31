@@ -61,6 +61,42 @@ build/vivado/riscv_2cg/riscv_2cg.xpr
 
 RV64 软核尚未接入；两个寄存器 IP 的 `core_pc_i`、`core_status_i`、`irq_set_i` 当前接 0，软核输出端口暂未使用。
 
+## 双实例例化与综合
+
+例化代码：[rtl/rv64_axil_pair_top.sv](../rtl/rv64_axil_pair_top.sv)
+
+该顶层包含两个 `rv64_axil_regs` 实例：
+
+- `u_rv64_axil_0`：`CORE_ID = 0x5256_3634`（ASCII “RV64”），对应 AXI4-Lite 从口 `s0_axi_*` 和 core 侧端口 `core0_*`。
+- `u_rv64_axil_1`：`CORE_ID = 0x5256_3635`，对应 AXI4-Lite 从口 `s1_axi_*` 和 core 侧端口 `core1_*`。
+
+两个实例共享 `clk` 和低有效复位 `resetn`；每个实例的 PC、STATUS、IRQ 事件输入以及控制、邮箱、IRQ 输出都引出到顶层，方便后续接入 RV64 软核。该顶层是独立的例化/综合示例，不替代 PS 工程中的两个自定义 IP 实例。
+
+综合脚本：[scripts/vivado/synth_axil_pair.tcl](../scripts/vivado/synth_axil_pair.tcl)
+
+```powershell
+& 'D:\Xilinx\Vivado\2020.2\bin\vivado.bat' -mode batch -source scripts\vivado\synth_axil_pair.tcl
+```
+
+约束：[constraints/rv64_axil_pair.xdc](../constraints/rv64_axil_pair.xdc)，对 `clk` 建立 100MHz 时钟。
+
+已在 Vivado 2020.2、`xczu2cg-sfvc784-1-e` 上完成 RTL 综合：
+
+| 项目 | 结果 |
+|---|---:|
+| 综合状态 | synth_design Complete! |
+| 错误/警告 | 0 errors / 0 warnings |
+| LUT | 438 |
+| FF | 622 |
+| BRAM | 0 |
+| DSP | 0 |
+| Setup WNS @ 100MHz | +8.570 ns |
+| Synthesis-stage hold WHS | -0.057 ns（待实现/布线阶段确认） |
+
+本机报告（不提交）：`build/vivado/axil_pair_synth/axil_pair_utilization.rpt`、`axil_pair_timing_summary.rpt`。
+
+注意：本次只运行了 RTL 综合，没有运行实现、布线或 bitstream 生成；synthesis 阶段的 hold 估计值不能代表最终签核结果。
+
 ## 米联客预设说明
 
 `milianke8x2cg_zynq_cfg.tcl` 来自本机米联客 8X-2CG SDK 基础工程中的 PS 预设。该原始预设的 DDR 配置是 32-bit/1GB；对 C 套餐，本工程脚本在 `apply_preset` 后覆盖为 64-bit/2GB。原始预设文件本身不修改，方便对照和追溯。
@@ -77,4 +113,4 @@ RV64 软核尚未接入；两个寄存器 IP 的 `core_pc_i`、`core_status_i`�
 
 1. 选择 RV64 处理器核并进行单核综合。
 2. 将软核接入两个 `rv64_axil_regs` 实例的 core 侧端口。
-3. 生成 bitstream/XSA，启动 PS Linux，验证 AXI4-Lite 寄存器窗口。
+3. 综合/实现主 PS 工程，生成 bitstream/XSA，启动 PS Linux，验证 AXI4-Lite 寄存器窗口。
